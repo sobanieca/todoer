@@ -110,7 +110,7 @@ fn usage_all() -> String {
 
 fn submit(args: &Args) -> Result<(), String> {
     args.expect_positional(0, 0, usage("submit"))?;
-    let project = Project::find()?;
+    let project = Project::find_repository()?;
     let result = prs::submit(
         &project,
         &SubmitOptions {
@@ -164,7 +164,7 @@ fn plural(count: usize, word: &str) -> String {
 
 fn ls(args: &Args) -> Result<(), String> {
     args.expect_positional(0, 0, usage("ls"))?;
-    let project = Project::find()?;
+    let project = Project::find_repository()?;
     let list = prs::list(&project)?;
     if args.has("json") {
         let items = list
@@ -231,7 +231,7 @@ fn merge(project: &Project, pr: &Pr) -> Result<(), String> {
 
 fn apply(args: &Args) -> Result<(), String> {
     args.expect_positional(1, 1, usage("apply"))?;
-    let project = Project::find()?;
+    let project = Project::find_repository()?;
     let pr = prs::resolve(&project, first(args))?;
     if args.has("merge") {
         return merge(&project, &pr);
@@ -268,7 +268,7 @@ fn apply(args: &Args) -> Result<(), String> {
 
 fn close(args: &Args) -> Result<(), String> {
     args.expect_positional(1, 1, usage("close"))?;
-    let project = Project::find()?;
+    let project = Project::find_repository()?;
     let pr = prs::resolve(&project, first(args))?;
     prs::close(&project, &pr)?;
     println!("closed {}", pr.name);
@@ -306,7 +306,7 @@ fn details_text(
 
 fn show(args: &Args) -> Result<(), String> {
     args.expect_positional(1, usize::MAX, usage("show"))?;
-    let project = Project::find()?;
+    let project = Project::find_repository()?;
     let pr = prs::resolve(&project, first(args))?;
     let paths: Vec<String> = args.positional[1..]
         .iter()
@@ -354,7 +354,7 @@ fn looks_like_target(project: &Project, pr: &Pr, text: &str) -> bool {
 
 fn comment(args: &Args) -> Result<(), String> {
     args.expect_positional(1, 3, usage("comment"))?;
-    let project = Project::find()?;
+    let project = Project::find_repository()?;
     let pr = prs::resolve(&project, first(args))?;
     let rest = &args.positional[1..];
     let (target, text) = match rest {

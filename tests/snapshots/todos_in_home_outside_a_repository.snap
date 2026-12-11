@@ -1,0 +1,58 @@
+$ cd .. && todoer add buy-milk 'Two bottles.'
+~/.todoer/todos/buy-milk.md
+
+$ cd ../notes/old && todoer add pay-taxes
+~/.todoer/todos/pay-taxes.md
+
+$ cd .. && todoer ls
+buy-milk
+pay-taxes
+
+$ cd ../home && todoer ls --json
+{
+  "todos": [
+    {
+      "name": "buy-milk",
+      "prs": []
+    },
+    {
+      "name": "pay-taxes",
+      "prs": []
+    }
+  ],
+  "duties": [],
+  "goals": []
+}
+
+$ cd ../notes/old && todoer show buy-milk
+buy-milk
+  file:  ~/.todoer/todos/buy-milk.md
+  pr:    none
+
+Two bottles.
+
+$ todoer ls
+fix-login
+
+$ cd ../empty && todoer ls
+no todos
+
+$ cd ../work/api && todoer ls
+add-rate-limit
+
+$ cd .. && todoer pr ls
+exit code: 1
+--- stderr
+error: this folder is not in a git repository - run todoer pr in a git repository
+
+$ cd .. && todoer done buy-milk && todoer ls
+done: buy-milk
+pay-taxes
+
+$ cd .. && ls -A home/.todoer home/.todoer/todos
+home/.todoer:
+todos
+
+home/.todoer/todos:
+pay-taxes.md
+

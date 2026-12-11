@@ -1,5 +1,6 @@
-//! Finds the checkout of the current folder, holds the lock, and stages the changes of a merge.
-//! todoer never commits.
+//! Finds the root of the current folder, holds the lock, and stages the changes of a merge.
+//! The root is the root of the git repository, or HOME outside a git repository. `find` removes
+//! the expired duties of the root. todoer never commits.
 
 use crate::git;
 use std::path::{Component, Path, PathBuf};
@@ -10,23 +11,47 @@ pub const DATA_DIR: &str = ".todoer";
 pub struct Project {
     pub root: PathBuf,
     pub cwd: PathBuf,
+    pub in_git: bool,
 }
 
 impl Project {
     pub fn find() -> Result<Project, String> {
         let cwd = std::env::current_dir()
             .map_err(|error| format!("cannot read the current folder: {error}"))?;
-        Project::find_from(&cwd)
+        let project = Project::find_from(&cwd)?;
+        crate::duties::remove_expired(&project)?;
+        Ok(project)
     }
 
     pub fn find_from(cwd: &Path) -> Result<Project, String> {
-        let root = git::toplevel(cwd).ok_or_else(|| {
-            "this folder is not in a git repository - run todoer in a project".to_string()
-        })?;
+        let (root, in_git) = match git::toplevel(cwd) {
+            Some(root) => (root, true),
+            None => (home_dir()?, false),
+        };
         Ok(Project {
             root,
             cwd: cwd.to_path_buf(),
+            in_git,
         })
+    }
+
+    pub fn find_repository() -> Result<Project, String> {
+        let project = Project::find()?;
+        if !project.in_git {
+            return Err(
+                "this folder is not in a git repository - run todoer pr in a git repository"
+                    .to_string(),
+            );
+        }
+        Ok(project)
+    }
+
+    pub fn display(&self, path: &str) -> String {
+        if self.in_git {
+            path.to_string()
+        } else {
+            format!("~/{path}")
+        }
     }
 
     pub fn data_dir(&self) -> PathBuf {
@@ -46,7 +71,13 @@ impl Project {
     }
 
     pub fn lock(&self) -> Result<Lock, String> {
-        Lock::take(&git::common_dir(&self.root)?.join("todoer.lock"))
+        if self.in_git {
+            return Lock::take(&git::common_dir(&self.root)?.join("todoer.lock"));
+        }
+        let dir = self.data_dir();
+        std::fs::create_dir_all(&dir)
+            .map_err(|error| format!("cannot make {}: {error}", dir.display()))?;
+        Lock::take(&dir.join(".lock"))
     }
 
     pub fn changes(&self, ignored: &str) -> Result<Vec<String>, String> {
@@ -88,6 +119,15 @@ impl Project {
             return Err(format!("git add failed: {}", output.message()));
         }
     }
+}
+
+pub fn home_dir() -> Result<PathBuf, String> {
+    std::env::var_os("HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            "this folder is not in a git repository and HOME is not set - set HOME".to_string()
+        })
 }
 
 fn is_inside(path: &str, own: &str) -> bool {

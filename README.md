@@ -8,7 +8,9 @@ Website: https://adam.sobaniec.com/todoer/
 - :mag: Do you want to review the changes of an agent in the terminal, line by line?
 - :package: Do you want a pull request that is one commit, which anyone can apply and change?
 - :twisted_rightwards_arrows: Do you want a feature branch with its own todos, which merge with its code?
-- :file_folder: Do you keep many projects in one folder and want all their todos in one list?
+- :house: Do you want todos that are not in a project, in your home folder?
+- :hourglass: Do you want an agent to do a temporary job for some days, and to clean up after it?
+- :repeat: Do you want an agent to work on a big goal for hours, also after its usage limit?
 
 `todoer` keeps the todos and the pull requests of a git project as plain files. AI agents and people
 work on the todos in git worktrees, and review the pull requests on the command line. It is one
@@ -33,8 +35,16 @@ todoer is not released yet. Until version `1.0.0`, any part of it can change.
 - A pull request names no branch. Anyone can put it in a working tree with `todoer pr apply`, change
   it and update it with `-n <pr> --update`.
 - Code areas show how much of a pull request changes each part of the code.
-- In a folder of projects, such as `~/code`, `todoer ls` lists the todos of every project, with
-  its path and its checked-out branch. The other commands work in one project.
+- A duty is a temporary job for a set time, for example "monitor production for error X for 7
+  days". It is a local folder `.todoer/duties/<name>/` with `duty.md` and the scripts and the data of
+  the job. **A duty is temporary: after its last day, todoer removes the folder with all its files.**
+  Keep the results that you need outside the folder.
+- A long goal is a big job in small items, in a local file `.todoer/goals/<name>.md`.
+  `todoer goal exec` runs the agent in a loop, one item in each run, until `status: done` in the
+  front matter of the goal.
+- The folder where you run todoer sets its scope. In a git repository, todoer works on the
+  `.todoer/` folder of that repository. Outside a git repository, it works on `~/.todoer/`. It
+  never reads other folders.
 
 ## Install
 
@@ -97,6 +107,42 @@ skill can run `todoer skill` to learn the workflow.
 
 The guide is at https://adam.sobaniec.com/todoer/guide.html. The commands are in
 [`docs/cli.md`](docs/cli.md). The files that todoer writes are in [`docs/data.md`](docs/data.md).
+
+## Duties
+
+```sh
+todoer duty add prod-errors --days 7 "# Monitor production for error X"
+todoer ls                  # the todos, then the active duties with their last day
+todoer duty done prod-errors
+```
+
+- `duty add` writes `.todoer/duties/prod-errors/duty.md` with `until: <last day>`. Put the scripts
+  and the data of the job in that folder. git ignores the folder: a duty is local only.
+- At the start of a session, an agent with the skill runs `todoer ls`. It names the active duties
+  and asks you if it can work on one.
+- `duty done` marks a duty as done before its last day. `ls` does not show it, and the agents do
+  not ask about it. todoer keeps the folder until the last day, and then removes it.
+
+> **A duty is temporary.** After the last day, the next todoer command removes the folder of the
+> duty with all its files, also when the duty is done. git does not keep them. Copy the results
+> that you need to another folder before the last day.
+
+## Long goals
+
+```sh
+todoer goal add migrate-auth < goal.md   # the agent writes the goal with you
+todoer goal exec migrate-auth            # in a terminal or a tmux window
+todoer goal show migrate-auth            # the status, the items and the end of the log
+```
+
+- The agent splits the goal into small items, each with how to check it. It writes the goal with
+  `goal add`, with `command:` and `status: in-progress` in the front matter.
+- `goal exec` runs the command in a loop. Each run reads `todoer goal next <name>`, does one item,
+  ticks it and sets the status. After a failed run, for example at the usage limit, the loop
+  waits 15 minutes and tries again.
+- The loop stops on `status: done` or `status: blocked`, or after 3 runs that tick no item.
+  It reads the status only from the front matter.
+- git ignores `.todoer/goals/`: a goal is local only.
 
 ## Work on todoer
 

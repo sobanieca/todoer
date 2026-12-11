@@ -1,0 +1,55 @@
+$ cd .. && todoer goal add port < repo/goal.md
+~/.todoer/goals/port.md
+
+$ cd .. && todoer goal next port
+# One run of the goal port
+
+You do one run of a long goal. A loop starts the runs, and nobody watches them. The goal file ~/.todoer/goals/port.md is the memory of the goal. Edit it in place.
+
+1. Read the goal file below. Read Progress, Blocked and Decisions first.
+2. Do the first item that is not ticked. Do one item in a run. Check it as the item says: run the tests, the lint or the program.
+3. When a choice is not clear, make the safest and simplest choice. Write it in Decisions, with the date and the reason, and continue. Write in Blocked only what needs the person: an account, money, access or a legal question.
+4. Tick the item: change "- [ ]" to "- [x]". Add one line to Progress: the date, what you did, and what the next run must know.
+5. Write in Blocked each action that was denied, and each step that you did not do, with the reason.
+6. Set status in the front matter. Write "status: done" when every item is ticked and every check of "Done when" passes. Write "status: blocked" when no work can continue without the person. Else keep "status: in-progress". The loop reads only this field, not the text.
+7. Do not change the command in the front matter. Save the goal file before the run ends.
+
+--- ~/.todoer/goals/port.md
+---
+command: sh fake-agent.sh port
+status: in-progress
+---
+# Goal
+Port the parser to Rust.
+
+## Done when
+- [ ] cargo test passes
+
+## Items
+- [ ] Read the old parser
+- [ ] Write the new parser
+- [ ] Remove the old parser
+
+## Progress
+
+## Decisions
+
+## Blocked
+
+$ cd .. && todoer goal exec port
+goal port: 0/3 (0%) in-progress
+[14:02] run 1 - next item: Read the old parser
+  agent run 1 in home
+  step: done
+[14:02] run 1 ended (exit 0, 0m) - ticked 1 item - 1/3 (33%)
+[14:02] DONE - 1/3 in 1 run, 0m
+
+$ cd ../home && ls -A .todoer/goals && todoer ls
+.gitignore
+port.log
+port.md
+no todos
+
+goals:
+  port  33% (1/3)  done
+

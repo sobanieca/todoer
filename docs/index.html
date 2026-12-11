@@ -1388,6 +1388,20 @@
       margin-bottom: 2px;
     }
 
+    /* duties */
+    .warn-box {
+      margin-top: 18px;
+      font-size: 15px;
+      background: var(--warn-soft);
+      border: 1px solid var(--warn);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .warn-box b {
+      color: var(--warn);
+    }
+
     /* install */
     .install {
       padding-top: 88px;
@@ -1615,7 +1629,7 @@
       <section class="block" id="files">
         <span class="kicker">// everything is a file</span>
         <h2>Nothing to host. <em>It is all in git.</em></h2>
-        <p class="intro">A todo is a file in <code>.todoer/todos/</code>. Its name is its id. A pull request is a folder in <code>.todoer/prs/</code>, on the branch that it goes into. todoer never commits: you do. There is no settings file. A person and an agent can read every file, and git history keeps every change.</p>
+        <p class="intro">A todo is a file in <code>.todoer/todos/</code>. Its name is its id. A pull request is a folder in <code>.todoer/prs/</code>, on the branch that it goes into. A duty, a temporary job, is a local folder in <code>.todoer/duties/</code>. A long goal is a local file in <code>.todoer/goals/</code>. todoer never commits: you do. There is no settings file. A person and an agent can read every file, and git history keeps every change.</p>
 
         <div class="explorer">
           <nav class="tree" aria-label="Files that todoer writes">
@@ -1629,6 +1643,10 @@
             <button type="button" style="--d:3" data-file="prpatch" aria-pressed="false">pr.patch</button>
             <button type="button" style="--d:3" data-file="review" aria-pressed="false">review.md</button>
             <button type="button" style="--d:2" data-file="areas" aria-pressed="false">areas</button>
+            <span class="dir" style="--d:2">duties/prod-errors/</span>
+            <button type="button" style="--d:3" data-file="duty" aria-pressed="false">duty.md</button>
+            <span class="dir" style="--d:2">goals/</span>
+            <button type="button" style="--d:3" data-file="goal" aria-pressed="false">migrate-auth.md</button>
           </nav>
 
           <div class="viewer">
@@ -1688,6 +1706,35 @@ Add a test for the retry path.</pre>
 <span class="k">tests:</span>       /tests
 <span class="k">e2e-tests:</span>   /tests/e2e
 <span class="k">unit-tests:</span>  *.test.js</pre>
+            </div>
+            <div class="fv" data-file="duty" hidden>
+              <div class="viewer-head"><span class="fp">.todoer/duties/prod-errors/duty.md</span><p>A duty: a temporary job, with its scripts and its data in the same folder. It is local only: git ignores <code>.todoer/duties/</code>. <b>After the <code>until</code> day, todoer removes the folder with all its files.</b></p></div>
+<pre><span class="fm">---</span>
+<span class="k">until:</span> 2026-12-18
+<span class="fm">---</span>
+# Monitor production for error X
+
+Run check-sentry.sh each hour. It adds the new
+errors to known-errors.json.</pre>
+            </div>
+            <div class="fv" data-file="goal" hidden>
+              <div class="viewer-head"><span class="fp">.todoer/goals/migrate-auth.md</span><p>A long goal. <code>todoer goal exec</code> runs <code>command</code> in a loop, one item in each run. Only <code>status</code> in the front matter stops the loop. It is local only: git ignores <code>.todoer/goals/</code>.</p></div>
+<pre><span class="fm">---</span>
+<span class="k">command:</span> claude -p "Run 'todoer goal next migrate-auth' and do what it says"
+<span class="k">status:</span> in-progress
+<span class="fm">---</span>
+# Goal
+Move the login to the new auth service.
+
+## Items
+- [x] Add the client of the auth service. Check: unit tests.
+- [ ] Add the token refresh endpoint. Check: the endpoint test.
+
+## Progress
+- 2026-12-11 Add the client of the auth service (3f2a1c9).
+
+## Decisions
+## Blocked</pre>
             </div>
           </div>
         </div>
@@ -1796,6 +1843,50 @@ Add a test for the retry path.</pre>
             </div>
           </div>
         </div>
+      </section>
+
+      <section class="block start" id="duties">
+        <div>
+          <span class="kicker">// temporary jobs</span>
+          <h2>A job for some days. <em>Then it cleans up.</em></h2>
+          <p class="intro">A duty is a temporary job for a set time, such as &ldquo;monitor production for error X for 7 days&rdquo;. It is a local folder with <code>duty.md</code> and the scripts and the data of the job. A todo ends when the work is done. A duty ends at its last day.</p>
+<pre class="shell"><span class="p">$ </span>todoer duty add prod-errors --days 7 "# Watch error X"
+<span class="c">.todoer/duties/prod-errors/</span>
+<span class="p">$ </span>todoer ls
+<span class="c">fix-the-login-crash
+
+duties:
+  prod-errors  until 2026-12-18 (7 days left)  Watch error X</span>
+<span class="p">$ </span>todoer duty done prod-errors
+<span class="c">done: prod-errors - todoer removes the folder after 2026-12-18</span></pre>
+          <p class="warn-box"><b>A duty is temporary.</b> After its last day, the next todoer command removes the folder of the duty with all its files, also when the duty is done. git ignores the folder, so git does not keep them. Copy the results that you want to keep to another folder.</p>
+        </div>
+        <ol class="steps">
+          <li><strong>Add a duty</strong>Ask your agent for a temporary job. It runs <code>todoer duty add</code> with the last day, <code>--days 7</code> or <code>--until 2026-12-18</code>, and puts its scripts and its data in the folder.</li>
+          <li><strong>Continue it in the next session</strong>At the start of a session, the agent runs <code>todoer ls</code>, names the active duties and asks you if it can work on one. It reads <code>todoer duty show</code> and follows <code>duty.md</code>.</li>
+          <li><strong>Mark it as done</strong>When the job is complete early, <code>todoer duty done</code> hides the duty: <code>ls</code> does not show it, and the agents do not ask about it. The folder stays until the last day, so you can still read the data.</li>
+          <li><strong>todoer removes it</strong>After the last day, the next todoer command removes the folder and prints its name. A duty is local only: git ignores <code>.todoer/duties/</code>.</li>
+        </ol>
+      </section>
+
+      <section class="block start" id="goals">
+        <div>
+          <span class="kicker">// long goals</span>
+          <h2>A big goal for hours. <em>Also after the usage limit.</em></h2>
+          <p class="intro">A long goal is a big job in small items, in a local file <code>.todoer/goals/&lt;name&gt;.md</code>. <code>todoer goal exec</code> starts your agent again and again, one item in each run, until the goal is done. Any agent CLI works: the goal file holds its command.</p>
+<pre class="shell"><span class="p">$ </span>todoer goal exec migrate-auth
+<span class="c">goal migrate-auth: 9/20 (45%) in-progress
+[14:02] run 12 - next item: Add the token refresh endpoint
+[14:31] run 12 ended (exit 0, 29m) - ticked 1 item - 10/20 (50%)
+[14:40] run 13 failed (exit 1, 8m) - retry at 14:55
+[16:10] DONE - 20/20 in 14 runs, 2h08m</span></pre>
+        </div>
+        <ol class="steps">
+          <li><strong>Plan the goal</strong>Ask your agent for a long goal. It splits the goal into small items, each with how to check it, and shows them to you. Then it runs <code>todoer goal add</code>.</li>
+          <li><strong>Start the loop</strong>Run <code>todoer goal exec</code> in a terminal or a tmux window. Each run reads <code>todoer goal next</code>, does one item, ticks it and sets the status.</li>
+          <li><strong>Wait out the limit</strong>After a failed run, for example at the usage limit, the loop waits 15 minutes and tries again. The next run finishes an item that a stop cut off.</li>
+          <li><strong>Stop on the status</strong>The loop stops on <code>status: done</code> or <code>status: blocked</code> in the front matter, or after 3 runs that tick no item. <code>todoer goal show</code> prints the progress and the end of the log.</li>
+        </ol>
       </section>
 
       <section class="block start" id="start">

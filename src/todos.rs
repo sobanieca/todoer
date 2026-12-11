@@ -32,15 +32,15 @@ pub fn valid_name(text: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-pub fn check_name(name: &str) -> Result<(), String> {
+pub fn check_name(kind: &str, name: &str) -> Result<(), String> {
     if valid_name(name) {
         return Ok(());
     }
     match slug(name, 60) {
         good if good.is_empty() => Err(format!(
-            "\"{name}\" is not a todo name - use lowercase letters, digits and hyphens, with a letter or digit at each end"
+            "\"{name}\" is not a {kind} name - use lowercase letters, digits and hyphens, with a letter or digit at each end"
         )),
-        good => Err(format!("\"{name}\" is not a todo name - use {good}")),
+        good => Err(format!("\"{name}\" is not a {kind} name - use {good}")),
     }
 }
 
@@ -109,7 +109,7 @@ impl Todos {
         self.items
             .iter()
             .filter_map(|todo| {
-                check_name(&todo.name)
+                check_name("todo", &todo.name)
                     .err()
                     .map(|error| format!("{}: {error}", todo.name))
             })
@@ -160,19 +160,19 @@ mod tests {
 
     #[test]
     fn checks_names() {
-        assert!(check_name("fix-login-2").is_ok());
+        assert!(check_name("todo", "fix-login-2").is_ok());
         assert_eq!(
-            check_name("Fix_Login").unwrap_err(),
+            check_name("todo", "Fix_Login").unwrap_err(),
             "\"Fix_Login\" is not a todo name - use fix-login"
         );
-        assert!(check_name("!!!").unwrap_err().contains("lowercase"));
-        assert!(check_name("a--b").is_ok());
-        assert!(check_name("a").is_ok());
+        assert!(check_name("todo", "!!!").unwrap_err().contains("lowercase"));
+        assert!(check_name("todo", "a--b").is_ok());
+        assert!(check_name("todo", "a").is_ok());
         assert_eq!(
-            check_name("-fix-login-").unwrap_err(),
+            check_name("todo", "-fix-login-").unwrap_err(),
             "\"-fix-login-\" is not a todo name - use fix-login"
         );
-        assert!(check_name("---").unwrap_err().contains("lowercase"));
+        assert!(check_name("todo", "---").unwrap_err().contains("lowercase"));
         assert_eq!(name_of(".todoer/todos/fix-login.md"), "fix-login");
         assert_eq!(name_of("fix-login"), "fix-login");
     }

@@ -39,20 +39,24 @@ port-config
 release-v1
 
 $ todoer ls --json
-[
-  {
-    "name": "port-cli-parser",
-    "prs": []
-  },
-  {
-    "name": "port-config",
-    "prs": []
-  },
-  {
-    "name": "release-v1",
-    "prs": []
-  }
-]
+{
+  "todos": [
+    {
+      "name": "port-cli-parser",
+      "prs": []
+    },
+    {
+      "name": "port-config",
+      "prs": []
+    },
+    {
+      "name": "release-v1",
+      "prs": []
+    }
+  ],
+  "duties": [],
+  "goals": []
+}
 
 $ todoer ls --mine
 exit code: 1

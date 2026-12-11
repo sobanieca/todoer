@@ -21,7 +21,7 @@ SKILL.md
 SKILL.md
 ---
 name: todoer
-description: Add todoer todos, implement them in a git worktree and submit the work as a todoer pull request, review a todoer pull request with the person, or address its review. Use only when the person explicitly asks to use todoer: to add a todoer todo, to work on a todoer todo (a file in .todoer/todos/, like .todoer/todos/fix-login.md) with todoer, or to review a todoer pull request in .todoer/prs/ or address its review. Do not use for other changes, also in a project with a .todoer/ folder.
+description: Add todoer todos, implement them in a git worktree and submit the work as a todoer pull request, review a todoer pull request with the person, or address its review. Also add and work on todoer duties - a temporary job for a set time, such as to monitor a service or collect data for some days. Also set up and report on a todoer long goal - a big goal that an agent does unattended in a loop of headless runs, also after the usage limit resets. Use only when the person explicitly asks to use todoer: to add a todoer todo, to work on a todoer todo (a file in .todoer/todos/, like .todoer/todos/fix-login.md) with todoer, to review a todoer pull request in .todoer/prs/ or address its review, for a todoer duty or a temporary job (a folder in .todoer/duties/), or for a long goal, to work on a goal without supervision or across usage limits, or for the status of a goal (a file in .todoer/goals/). Do not use for other changes, also in a project with a .todoer/ folder.
 
 $ todoer skill --init [cwd: notes]
 not in a git repository - writing the skill to <tmp>/home for all projects

@@ -10,10 +10,16 @@ one Rust binary.
   markdown. Todos have no assignee, no state, no labels and no dependencies.
 - A todo file exists only while the work is open. `todoer done` and `todoer pr apply --merge`
   remove it. git history keeps it.
+- A duty is a temporary job, a local folder `.todoer/duties/<name>/` that git ignores. After the
+  `until` day in its `duty.md`, each command removes the folder. `duty done` hides it from `ls`.
+- A long goal is a local file `.todoer/goals/<name>.md` that git ignores. `goal exec` runs the
+  agent command of its front matter in a loop, until `status:` in the front matter stops it.
 - A pull request is a folder `.todoer/prs/<name>/`, with the patch and the review of the
   latest submit. In the checkout of the branch that it goes into, `todoer pr submit --branch <work>`
   writes it in the working tree.
 - todoer has no main branch and no settings file. It works on the current checkout, on any branch.
+- The current folder sets the scope: the root of the git repository, or `~/.todoer/` outside a git
+  repository. todoer never reads another `.todoer/` folder. The `pr` commands need git.
 - todoer never commits. The person commits the changes.
 
 ## todoer is unreleased - do not preserve backward compatibility
@@ -34,10 +40,12 @@ crate. Run git as a child process.
 | Module                                   | Job                                                                  |
 | ---------------------------------------- | -------------------------------------------------------------------- |
 | `src/main.rs`                            | the command table, `help`, `version`                                 |
-| `src/commands/`                          | one file per command group: todos, pr, skill                         |
+| `src/commands/`                          | one file per command group: todos, duties, goals, pr, skill          |
 | `src/args.rs`                            | the argument parser; each command declares its flags                 |
 | `src/project.rs`                         | the current checkout, the lock, the staging of a merge               |
-| `src/todos.rs`, `src/frontmatter.rs`     | the todo files, and the front matter of `pr.md`                      |
+| `src/todos.rs`, `src/frontmatter.rs`     | the todo files, and the front matter of `pr.md` and `duty.md`        |
+| `src/duties.rs`, `src/dates.rs`          | the duty folders, their removal, the dates and the time of day       |
+| `src/goals.rs`                           | the goal files, their status and items, and the lock of `goal exec`  |
 | `src/prs.rs`                             | submit, merge, close, comments                                       |
 | `src/review.rs`, `src/diff.rs`           | the review file format, the comment targets, the diff parser         |
 | `src/pr_view.rs`                         | the text of `pr show`                                                |
@@ -104,6 +112,8 @@ the skill in `src/templates/SKILL.md` and the README in the same change.
 - Unit tests are next to the code (`#[cfg(test)]`).
 - `tests/cli.rs` runs the binary in a temporary git repository and compares the output with
   `tests/snapshots/*.snap`. The commit dates are fixed, so the commit hashes do not change.
+  `TODOER_TODAY` sets today, so the dates of the duties do not change. `TODOER_NOW` sets the
+  time of day and `TODOER_GOAL_WAITS` sets the waits of `goal exec`, in seconds.
 
 ## ADRs
 

@@ -1,6 +1,6 @@
 ---
 name: todoer
-description: Add todoer todos, implement them in a git worktree and submit the work as a todoer pull request, review a todoer pull request with the person, or address its review. Use only when the person explicitly asks to use todoer: to add a todoer todo, to work on a todoer todo (a file in .todoer/todos/, like .todoer/todos/fix-login.md) with todoer, or to review a todoer pull request in .todoer/prs/ or address its review. Do not use for other changes, also in a project with a .todoer/ folder.
+description: Add todoer todos, implement them in a git worktree and submit the work as a todoer pull request, review a todoer pull request with the person, or address its review. Also add and work on todoer duties - a temporary job for a set time, such as to monitor a service or collect data for some days. Also set up and report on a todoer long goal - a big goal that an agent does unattended in a loop of headless runs, also after the usage limit resets. Use only when the person explicitly asks to use todoer: to add a todoer todo, to work on a todoer todo (a file in .todoer/todos/, like .todoer/todos/fix-login.md) with todoer, to review a todoer pull request in .todoer/prs/ or address its review, for a todoer duty or a temporary job (a folder in .todoer/duties/), or for a long goal, to work on a goal without supervision or across usage limits, or for the status of a goal (a file in .todoer/goals/). Do not use for other changes, also in a project with a .todoer/ folder.
 ---
 
 # todoer
@@ -15,6 +15,13 @@ todoer keeps the todos and the pull requests of a git project as plain files.
   request itself is not in it. The todos that the patch removes are the todos of the pull request.
 - todoer reads and writes the files of the current checkout, on any branch. todoer never commits.
   The person commits the changes of todoer.
+- A duty is a temporary job for a set time, in a local folder `.todoer/duties/<name>/`. After its
+  last day, todoer removes the folder with all its files.
+- A long goal is a big job in small items, in a local file `.todoer/goals/<name>.md`.
+  `todoer goal exec` runs an agent command in a loop, one item in each run.
+- The current folder sets the scope. In a git repository, todoer uses `.todoer/` of that
+  repository. Outside a git repository, it uses `~/.todoer/`. Run todoer in the folder of the
+  project.
 
 ## The workflow
 
@@ -147,10 +154,83 @@ A name has lowercase letters, digits and hyphens, and starts and ends with a let
 example `fix-login-crash`. To rename a todo, use `git mv` on the file. When the order of the work
 is important, write it in the text of the todo.
 
+## Duties
+
+A duty is a temporary job for a set time, for example to monitor production for an error for 7
+days. A duty is a folder `.todoer/duties/<name>/` with `duty.md` and the files of the job. git
+ignores the folder. After the last day, todoer removes the folder with all its files.
+
+- When the person asks for a temporary job, such as to monitor a service or collect data for some
+  days, propose a duty and its last day.
+- Add the duty with `todoer duty add <name> --days N "<text>"` or `--until YYYY-MM-DD`. Put the
+  scripts and the data in the folder that the command prints. Write in `duty.md` what the duty is,
+  when to run each script and what each data file holds. Use paths relative to the duty folder.
+- Write a script that runs for a long time so that it stops after the last day.
+- At the start of a session, run `todoer ls`. If it lists duties, name them and ask the person if
+  they want to work on one. Do not work on a duty without the agreement of the person.
+- To work on a duty, read `todoer duty show <name>` and follow `duty.md`.
+- When the job changes, update `duty.md`, so that the next session can continue it.
+- When the job is complete before its last day, and the person agrees, run `todoer duty done
+  <name>`. `todoer ls` then does not show the duty. todoer keeps its folder until the last day.
+- The data of a duty is temporary. todoer removes the folder after the last day, also when the
+  duty is done. Tell the person this. Put the results that the person wants to keep outside the
+  folder.
+
+## Long goals
+
+A long goal is a big job that an agent does with no person to watch it, for some hours, also
+after the usage limit resets. `todoer goal exec <name>` runs the command of the goal in a loop.
+Each run does one item. The goal file is the memory between the runs.
+
+When the person asks for a long goal, or to work on a goal without supervision:
+
+1. Ask for the goal if the person did not give it. Read enough of the project to split it.
+2. Split the goal into small items. Each item must fit in one run and must say how to check it.
+   A run that the usage limit stops in the middle of an item then loses little work.
+3. Write the goal file on stdin of `todoer goal add <name>`:
+
+       ---
+       command: claude -p --permission-mode auto "Run 'todoer goal next <name>' and do what it says"
+       status: in-progress
+       ---
+       # Goal
+       <the goal in the words of the person, the limits, what is out of scope>
+
+       ## Done when
+       <a check: the tests pass, feature X works end to end>
+
+       ## Items
+       - [ ] <a small step, with how to check it>
+
+       ## Progress
+
+       ## Decisions
+       <the choices made while you wrote the goal, with the reason>
+
+       ## Blocked
+
+   Write the command of your own agent CLI: one headless run that runs `todoer goal next <name>`
+   and does what it says.
+4. Show the items to the person. Start only after the person agrees.
+5. Make sure that the permissions of the headless runs allow the test runner, the build and git.
+   A headless run does not ask: it skips an action that is not allowed.
+6. Tell the person to run `todoer goal exec <name>` in a terminal or a tmux window.
+
+- The loop stops on `status: done` or `status: blocked` in the front matter, or after 3 runs that
+  tick no item. It reads only the front matter, never a status in the text.
+- When `todoer goal next` starts your run, follow its rules. Edit the goal file in place.
+- To report the status, read `todoer goal show <name>`: the status, the items, the goal file and
+  the end of the log. Tell the person how many items are done, what the loop does now, the
+  decisions to review and each Blocked entry. For the full output of the runs, read
+  `.todoer/goals/<name>.log`.
+
 ## Rules
 
 - Do not run `todoer pr apply --merge` or `todoer pr close` unless the person asks.
-- Do not edit the files in `.todoer/` yourself. Use the commands.
+- Do not edit the files in `.todoer/` yourself. Use the commands. The folder of a duty and the
+  file of a goal are the exceptions: write the files of a duty and update its `duty.md`, and update
+  the goal file in a run of the goal.
 - Do not commit the files in `.todoer/` unless the person asks. todoer never commits.
 - Do not push. todoer never pushes.
 - Add `--json` to `todoer ls`, `todoer show` and `todoer pr ls` for output that you parse.
+- Do not run `todoer goal exec` yourself. It runs for hours. The person starts it.

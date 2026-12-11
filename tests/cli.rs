@@ -64,17 +64,165 @@ fn todos() {
 }
 
 #[test]
-fn todos_of_many_projects() {
-    let mut s = Session::new("projects");
+fn todos_in_home_outside_a_repository() {
+    let mut s = Session::new("home");
     s.quiet("todoer add fix-login");
-    s.quiet("mkdir ../other && cd ../other && git init -q && git commit -q --allow-empty -m init && git checkout -q -b feat/some-feature && todoer add write-docs");
-    s.quiet("mkdir ../empty && cd ../empty && git init -q");
-    s.quiet("mkdir -p ../work/api && cd ../work/api && git init -q && git commit -q --allow-empty -m init && todoer add add-rate-limit");
-    s.quiet("cd ../other && git worktree add -q ../other-docs");
+    s.quiet("mkdir -p ../work/api && cd ../work/api && git init -q && todoer add add-rate-limit");
+    s.quiet("mkdir -p ../notes/old ../empty && cd ../empty && git init -q");
+    s.run("cd .. && todoer add buy-milk 'Two bottles.'");
+    s.run("cd ../notes/old && todoer add pay-taxes");
     s.run("cd .. && todoer ls");
-    s.run("cd .. && todoer ls --json");
-    s.run("cd ../home && todoer ls");
-    s.assert_snapshot("todos_of_many_projects");
+    s.run("cd ../home && todoer ls --json");
+    s.run("cd ../notes/old && todoer show buy-milk");
+    s.run("todoer ls");
+    s.run("cd ../empty && todoer ls");
+    s.run("cd ../work/api && todoer ls");
+    s.run("cd .. && todoer pr ls");
+    s.run("cd .. && todoer done buy-milk && todoer ls");
+    s.run("cd .. && ls -A home/.todoer home/.todoer/todos");
+    s.assert_snapshot("todos_in_home_outside_a_repository");
+}
+
+#[test]
+fn duties() {
+    let mut s = Session::new("duties");
+    s.run("todoer duty add prod-errors --days 7 '# Monitor production for error X\n\nRun check.sh each hour.'");
+    s.write(".todoer/duties/prod-errors/check.sh", "echo check\n");
+    s.write(".todoer/duties/prod-errors/data/known.json", "[]\n");
+    s.run("echo '# Watch the backup' | todoer duty add backup --until 2026-12-12");
+    s.run("todoer duty add last --days 0 '# One day only'");
+    s.note_file(".todoer/duties/prod-errors/duty.md");
+    s.run("todoer duty add new-one --days 3");
+    s.run("todoer duty add new-one 'No last day.'");
+    s.run("todoer duty add new-one --days 3 --until 2026-12-14 'Both.'");
+    s.run("todoer duty add new-one --until 2026-13-01 'Bad date.'");
+    s.run("todoer duty add new-one --until 2026-12-10 'In the past.'");
+    s.run("todoer duty add new-one --days x 'Not a number.'");
+    s.run("todoer duty add New_One --days 1 'Bad name.'");
+    s.run("todoer duty add");
+    s.run("todoer duty nope");
+    s.run("todoer ls");
+    s.run("todoer add fix-login && todoer ls");
+    s.run("todoer ls --json");
+    s.run("todoer duty show prod-errors");
+    s.run("todoer duty show missing");
+    s.run("todoer duty add prod-errors --until 2026-12-20");
+    s.run("ls -R .todoer/duties/prod-errors && head -3 .todoer/duties/prod-errors/duty.md");
+    s.run("todoer duty add prod-errors --days 2 '# Monitor production for error Y'");
+    s.note_file(".todoer/duties/prod-errors/duty.md");
+    s.run("todoer duty done backup");
+    s.note_file(".todoer/duties/backup/duty.md");
+    s.run("todoer ls && todoer duty show backup");
+    s.run("todoer duty done missing");
+    s.run("git status --short --ignored && cat .todoer/duties/.gitignore");
+    s.write(".todoer/duties/no-file/notes.txt", "Notes.\n");
+    s.write(
+        ".todoer/duties/bad-until/duty.md",
+        "---\nuntil: 2026-02-30\n---\n# A typo\n",
+    );
+    s.run("TODOER_TODAY=2026-12-12 todoer ls");
+    s.run("TODOER_TODAY=2026-12-13 todoer ls");
+    s.run("TODOER_TODAY=2026-12-14 todoer duty show prod-errors");
+    s.run("ls -A .todoer/duties");
+    s.run("todoer duty done bad-until");
+    s.run("todoer duty rm no-file bad-until && todoer duty rm no-file");
+    s.run("ls -A .todoer/duties");
+    s.assert_snapshot("duties");
+}
+
+#[test]
+fn duties_in_home_outside_a_repository() {
+    let mut s = Session::new("home-duties");
+    s.run("cd .. && todoer duty add watch-prices --days 2 '# Watch the prices'");
+    s.run("cd ../home && todoer ls && ls -A .todoer/duties");
+    s.run("todoer ls");
+    s.run("cd .. && TODOER_TODAY=2026-12-14 todoer ls");
+    s.assert_snapshot("duties_in_home_outside_a_repository");
+}
+
+const FAKE_AGENT: &str = r###"#!/bin/sh
+file=.todoer/goals/$1.md
+tick() {
+  awk '/^## / { items = ($0 == "## Items") } items && !done && /^- \[ \]/ { sub(/- \[ \]/, "- [x]"); done = 1 } { print }' "$file" > "$file.new" && mv "$file.new" "$file"
+}
+set_status() {
+  awk -v to="$1" '/^status:/ { if (to != "") print "status: " to; next } { print }' "$file" > "$file.new" && mv "$file.new" "$file"
+}
+run=$(($(cat "runs-$1" 2>/dev/null || echo 0) + 1))
+echo "$run" > "runs-$1"
+echo "agent run $run in $(basename "$PWD")"
+step=$(sed -n "${run}p" "plan-$1")
+case "$step" in
+  tick) tick ;;
+  fail) echo "You've hit your limit" >&2; exit 1 ;;
+  done) tick; set_status done ;;
+  blocked) set_status blocked ;;
+  unknown) set_status finished ;;
+  none) set_status "" ;;
+esac
+echo "step: ${step:-nothing}"
+"###;
+
+const GOAL_TEXT: &str = "---\ncommand: sh fake-agent.sh port\n---\n# Goal\nPort the parser to Rust.\n\n## Done when\n- [ ] cargo test passes\n\n## Items\n- [ ] Read the old parser\n- [ ] Write the new parser\n- [ ] Remove the old parser\n\n## Progress\n\n## Decisions\n\n## Blocked\n";
+
+fn plan(s: &Session, goal: &str, steps: &[&str]) {
+    s.write(&format!("plan-{goal}"), &format!("{}\n", steps.join("\n")));
+    s.quiet(&format!("rm -f runs-{goal}"));
+}
+
+#[test]
+fn goals() {
+    let mut s = Session::new("goals");
+    s.write("fake-agent.sh", FAKE_AGENT);
+    s.write("goal.md", GOAL_TEXT);
+    s.run("todoer goal add port < goal.md");
+    s.note_file(".todoer/goals/port.md");
+    s.run("todoer goal add port < goal.md");
+    s.run("todoer goal add other '# Goal'");
+    s.run("printf -- '---\\ncommand: x\\nstatus: finished\\n---\\n' | todoer goal add other");
+    s.run("printf -- '---\\ncommand: x\\n---\\n# Goal\\nNo items.\\n' | todoer goal add other");
+    s.run("todoer goal add Bad_Name < goal.md");
+    s.run("todoer goal add");
+    s.run("todoer goal nope");
+    s.run("git status --short --ignored && cat .todoer/goals/.gitignore");
+    s.run("todoer ls");
+    s.run("todoer goal next port");
+    plan(&s, "port", &["tick", "fail", "tick", "done"]);
+    s.run("todoer goal exec port");
+    s.run("todoer ls && todoer ls --json");
+    s.run("todoer goal show port");
+    s.run("todoer goal exec port");
+    s.run("sed -e 's/^status: done/status: in-progress/' -e 's/- \\[x\\] Remove/- [ ] Remove/' .todoer/goals/port.md > p && mv p .todoer/goals/port.md");
+    plan(&s, "port", &["blocked"]);
+    s.run("todoer goal exec port --quiet");
+    s.run("todoer goal exec port");
+    s.run("sed 's/^status: blocked/status: in-progress/' .todoer/goals/port.md > p && mv p .todoer/goals/port.md");
+    s.run("echo 'STATUS: DONE' >> .todoer/goals/port.md");
+    plan(&s, "port", &["nothing", "fail", "nothing", "nothing"]);
+    s.run("todoer goal exec port -q");
+    plan(&s, "port", &["unknown"]);
+    s.run("todoer goal exec port -q");
+    s.run("todoer ls && todoer goal show port | head -3");
+    s.run("sed 's/^status: finished/status: in-progress/' .todoer/goals/port.md > p && mv p .todoer/goals/port.md");
+    plan(&s, "port", &["none"]);
+    s.run("todoer goal exec port -q");
+    s.run("todoer goal exec port");
+    s.run("grep -c '^=== run' .todoer/goals/port.log && head -4 .todoer/goals/port.log");
+    s.run("todoer goal rm port other; todoer goal rm port; ls -A .todoer/goals");
+    s.assert_snapshot("goals");
+}
+
+#[test]
+fn goals_in_home_outside_a_repository() {
+    let mut s = Session::new("home-goals");
+    s.write("../home/fake-agent.sh", FAKE_AGENT);
+    s.write("../home/plan-port", "done\n");
+    s.write("goal.md", GOAL_TEXT);
+    s.run("cd .. && todoer goal add port < repo/goal.md");
+    s.run("cd .. && todoer goal next port");
+    s.run("cd .. && todoer goal exec port");
+    s.run("cd ../home && ls -A .todoer/goals && todoer ls");
+    s.assert_snapshot("goals_in_home_outside_a_repository");
 }
 
 fn setup_pr(s: &Session) -> std::path::PathBuf {
@@ -359,4 +507,19 @@ fn skill_refresh() {
     s.run("cd ../empty && todoer skill --refresh");
     s.run("todoer skill --refresh");
     s.assert_snapshot("skill_refresh");
+}
+
+#[cfg(unix)]
+#[test]
+fn closed_stdout_pipe_stops_quietly() {
+    use std::os::unix::process::ExitStatusExt;
+    let (reader, writer) = std::io::pipe().expect("make pipe");
+    drop(reader);
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_todoer"))
+        .arg("version")
+        .stdout(writer)
+        .output()
+        .expect("run todoer");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(output.status.signal(), Some(13));
 }

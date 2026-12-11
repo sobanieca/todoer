@@ -3,7 +3,7 @@
 use crate::args::{Args, Flag, switch};
 use crate::git;
 use crate::logger;
-use crate::project::write_file;
+use crate::project::{home_dir, write_file};
 use std::path::{Path, PathBuf};
 
 pub const SKILL: &str = include_str!("../templates/SKILL.md");
@@ -120,13 +120,4 @@ pub fn refresh() {
             logger::info(&format!("  {}", file.display()));
         }
     }
-}
-
-fn home_dir() -> Result<PathBuf, String> {
-    std::env::var_os("HOME")
-        .filter(|home| !home.is_empty())
-        .map(PathBuf::from)
-        .ok_or_else(|| {
-            "this folder is not in a git repository and HOME is not set - set HOME".to_string()
-        })
 }

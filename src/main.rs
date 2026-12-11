@@ -2,9 +2,12 @@ mod areas;
 mod args;
 mod colors;
 mod commands;
+mod dates;
 mod diff;
+mod duties;
 mod frontmatter;
 mod git;
+mod goals;
 mod json;
 mod logger;
 mod pr_view;
@@ -46,6 +49,8 @@ fn dispatch(raw: &[String]) -> Result<(), String> {
         }
         "update" => update::execute(),
         "pr" => commands::pr::run(&raw[1..]),
+        "duty" => commands::duties::run(&raw[1..]),
+        "goal" => commands::goals::run(&raw[1..]),
         _ => {
             let (_, flags, run) = COMMANDS
                 .iter()
@@ -62,6 +67,7 @@ fn dispatch(raw: &[String]) -> Result<(), String> {
 }
 
 fn main() {
+    terminal::stop_quietly_on_closed_pipe();
     let raw: Vec<String> = std::env::args().skip(1).collect();
     colors::init(terminal::stdout_is_terminal());
     let is_update = matches!(

@@ -1,0 +1,252 @@
+$ todoer duty add prod-errors --days 7 '# Monitor production for error X
+
+Run check.sh each hour.'
+.todoer/duties/prod-errors/
+
+$ echo '# Watch the backup' | todoer duty add backup --until 2026-12-12
+.todoer/duties/backup/
+
+$ todoer duty add last --days 0 '# One day only'
+.todoer/duties/last/
+
+--- .todoer/duties/prod-errors/duty.md
+---
+until: 2026-12-18
+---
+# Monitor production for error X
+
+Run check.sh each hour.
+
+$ todoer duty add new-one --days 3
+exit code: 1
+--- stderr
+error: a new duty needs a text: what the duty is - use todoer duty add <name> (--days N | --until YYYY-MM-DD) [text]
+
+$ todoer duty add new-one 'No last day.'
+exit code: 1
+--- stderr
+error: a duty needs a last day - use todoer duty add <name> (--days N | --until YYYY-MM-DD) [text]
+
+$ todoer duty add new-one --days 3 --until 2026-12-14 'Both.'
+exit code: 1
+--- stderr
+error: use --days or --until, not both
+
+$ todoer duty add new-one --until 2026-13-01 'Bad date.'
+exit code: 1
+--- stderr
+error: bad date '2026-13-01' - use YYYY-MM-DD
+
+$ todoer duty add new-one --until 2026-12-10 'In the past.'
+exit code: 1
+--- stderr
+error: the last day 2026-12-10 is before today, 2026-12-11 - give today or a later day
+
+$ todoer duty add new-one --days x 'Not a number.'
+exit code: 1
+--- stderr
+error: --days needs a number, not "x"
+
+$ todoer duty add New_One --days 1 'Bad name.'
+exit code: 1
+--- stderr
+error: "New_One" is not a duty name - use new-one
+
+$ todoer duty add
+exit code: 1
+--- stderr
+error: a duty needs a name - use todoer duty add <name> (--days N | --until YYYY-MM-DD) [text]
+
+$ todoer duty nope
+exit code: 1
+--- stderr
+error: unknown command "todoer duty nope"
+use:
+  todoer duty add <name> (--days N | --until YYYY-MM-DD) [text]
+  todoer duty show <name>
+  todoer duty done <name>...
+  todoer duty rm <name>...
+
+$ todoer ls
+no todos
+
+duties:
+  backup       until 2026-12-12 (1 day left)   Watch the backup
+  last         until 2026-12-11 (last day)     One day only
+  prod-errors  until 2026-12-18 (7 days left)  Monitor production for error X
+
+$ todoer add fix-login && todoer ls
+.todoer/todos/fix-login.md
+fix-login
+
+duties:
+  backup       until 2026-12-12 (1 day left)   Watch the backup
+  last         until 2026-12-11 (last day)     One day only
+  prod-errors  until 2026-12-18 (7 days left)  Monitor production for error X
+
+$ todoer ls --json
+{
+  "todos": [
+    {
+      "name": "fix-login",
+      "prs": []
+    }
+  ],
+  "duties": [
+    {
+      "name": "backup",
+      "folder": ".todoer/duties/backup/",
+      "title": "Watch the backup",
+      "until": "2026-12-12",
+      "days_left": 1
+    },
+    {
+      "name": "last",
+      "folder": ".todoer/duties/last/",
+      "title": "One day only",
+      "until": "2026-12-11",
+      "days_left": 0
+    },
+    {
+      "name": "prod-errors",
+      "folder": ".todoer/duties/prod-errors/",
+      "title": "Monitor production for error X",
+      "until": "2026-12-18",
+      "days_left": 7
+    }
+  ],
+  "goals": []
+}
+
+$ todoer duty show prod-errors
+prod-errors
+  folder:  .todoer/duties/prod-errors/
+  until:   2026-12-18 (7 days left)
+  state:   active
+  files:   check.sh (11 bytes)
+           data/known.json (3 bytes)
+           duty.md (84 bytes)
+
+# Monitor production for error X
+
+Run check.sh each hour.
+
+$ todoer duty show missing
+exit code: 1
+--- stderr
+error: there is no duty missing - run todoer ls
+
+$ todoer duty add prod-errors --until 2026-12-20
+.todoer/duties/prod-errors/
+
+$ ls -R .todoer/duties/prod-errors && head -3 .todoer/duties/prod-errors/duty.md
+.todoer/duties/prod-errors:
+check.sh
+data
+duty.md
+
+.todoer/duties/prod-errors/data:
+known.json
+---
+until: 2026-12-20
+---
+
+$ todoer duty add prod-errors --days 2 '# Monitor production for error Y'
+.todoer/duties/prod-errors/
+
+--- .todoer/duties/prod-errors/duty.md
+---
+until: 2026-12-13
+---
+# Monitor production for error Y
+
+$ todoer duty done backup
+done: backup - todoer removes the folder after 2026-12-12
+
+--- .todoer/duties/backup/duty.md
+---
+until: 2026-12-12
+done: 2026-12-11
+---
+# Watch the backup
+
+$ todoer ls && todoer duty show backup
+fix-login
+
+duties:
+  last         until 2026-12-11 (last day)     One day only
+  prod-errors  until 2026-12-13 (2 days left)  Monitor production for error Y
+backup
+  folder:  .todoer/duties/backup/
+  until:   2026-12-12 (1 day left)
+  state:   done on 2026-12-11; todoer keeps the folder until the last day
+  files:   duty.md (62 bytes)
+
+# Watch the backup
+
+$ todoer duty done missing
+exit code: 1
+--- stderr
+error: there is no duty missing - run todoer ls
+
+$ git status --short --ignored && cat .todoer/duties/.gitignore
+?? .todoer/
+!! .todoer/duties/
+*
+
+$ TODOER_TODAY=2026-12-12 todoer ls
+fix-login
+
+duties:
+  bad-until    no valid until date            A typo
+  no-file      no valid until date
+  prod-errors  until 2026-12-13 (1 day left)  Monitor production for error Y
+--- stderr
+warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
+removed the expired duty last (1 file)
+warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
+
+$ TODOER_TODAY=2026-12-13 todoer ls
+fix-login
+
+duties:
+  bad-until    no valid until date          A typo
+  no-file      no valid until date
+  prod-errors  until 2026-12-13 (last day)  Monitor production for error Y
+--- stderr
+removed the expired duty backup (1 file)
+warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
+warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
+
+$ TODOER_TODAY=2026-12-14 todoer duty show prod-errors
+exit code: 1
+--- stderr
+warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
+warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
+removed the expired duty prod-errors (3 files)
+error: there is no duty prod-errors - run todoer ls
+
+$ ls -A .todoer/duties
+.gitignore
+bad-until
+no-file
+
+$ todoer duty done bad-until
+exit code: 1
+--- stderr
+warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
+warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
+error: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md, or run todoer duty rm bad-until
+
+$ todoer duty rm no-file bad-until && todoer duty rm no-file
+exit code: 1
+removed the duty no-file (1 file)
+removed the duty bad-until (1 file)
+--- stderr
+warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
+warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
+error: there is no duty no-file - run todoer ls
+
+$ ls -A .todoer/duties
+.gitignore
+

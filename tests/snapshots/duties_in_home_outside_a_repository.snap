@@ -1,0 +1,19 @@
+$ cd .. && todoer duty add watch-prices --days 2 '# Watch the prices'
+~/.todoer/duties/watch-prices/
+
+$ cd ../home && todoer ls && ls -A .todoer/duties
+no todos
+
+duties:
+  watch-prices  until 2026-12-13 (2 days left)  Watch the prices
+.gitignore
+watch-prices
+
+$ todoer ls
+no todos
+
+$ cd .. && TODOER_TODAY=2026-12-14 todoer ls
+no todos
+--- stderr
+removed the expired duty watch-prices (1 file)
+

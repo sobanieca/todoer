@@ -7,15 +7,47 @@ goes into. The name is its id and its title.
 todoer reads and writes the files of the current checkout, on any branch. todoer never commits:
 you commit the changes.
 
+The current folder sets the scope. In a git repository, todoer uses .todoer/ in the root of the
+repository. Outside a git repository, it uses ~/.todoer/ in the home folder. The pr commands need
+a git repository.
+
 If you are an AI agent, run 'todoer skill' to learn the todoer workflow.
 
 Todos:
-  ls [--json]               list the todos and their open pull requests; outside a git
-                            repository, list the todos of each project in the current folder
-                            and its subfolders, with its path and its checked-out branch
+  ls [--json]               list the todos and their open pull requests, the active duties and
+                            the goals
   show <name> [--json]      print the file, the pull requests and the text of a todo
   add <name> [text]         add a todo; the text can come on stdin
   done <name>...            remove the todos
+
+Duties:
+  duty add <name> (--days N | --until YYYY-MM-DD) [text]
+                            add a temporary job .todoer/duties/<name>/ with its last day; the
+                            text of duty.md can come on stdin; for a duty that exists, set a new
+                            last day, make it active again and, with a text, replace the text
+  duty show <name>          print the folder, the last day, the state, the files and duty.md
+  duty done <name>...       mark the duties as done: ls does not show them, and todoer keeps
+                            the folder until the last day
+  duty rm <name>...         remove the folders of the duties now
+
+  A duty is temporary and local only: git ignores .todoer/duties/. After the last day of a duty,
+  the next todoer command removes its folder with all its files. Keep the results that you need
+  outside the folder.
+
+Long goals:
+  goal add <name> [text]    write the goal .todoer/goals/<name>.md; the text can come on stdin;
+                            its front matter needs "command:", the agent command of one run
+  goal exec <name> [--quiet]
+                            run the command in a loop, in the root of the scope, and print the
+                            progress; wait 30 s after a run, and 15 min after a failed run;
+                            stop on status: done or blocked, or after 3 runs that tick no item
+  goal next <name>          print the rules of one run and the goal file, for the agent
+  goal show <name>          print the status, the items, the goal file and the end of the log
+  goal rm <name>...         remove the goals and their logs
+
+  A goal is local only: git ignores .todoer/goals/. "status:" in the front matter is
+  in-progress, done or blocked. goal exec reads only this field. The "- [ ]" lines under
+  "## Items" count the progress. <name>.log keeps the output of the runs.
 
 Pull requests:
   pr submit --branch b -n name [-m text] [--update]
@@ -110,7 +142,5 @@ exit code: 1
 error: use: todoer done <name> [<name> ...]
 
 $ cd .. && todoer ls
-exit code: 1
---- stderr
-error: this folder is not in a git repository, and no folder in it has todos - run todoer in a project
+no todos
 

@@ -68,14 +68,18 @@ $ todoer pr ls --json
 
 $ todoer ls && todoer ls --json
 fix-the-sum  pr: use-three-for-b
-[
-  {
-    "name": "fix-the-sum",
-    "prs": [
-      "use-three-for-b"
-    ]
-  }
-]
+{
+  "todos": [
+    {
+      "name": "fix-the-sum",
+      "prs": [
+        "use-three-for-b"
+      ]
+    }
+  ],
+  "duties": [],
+  "goals": []
+}
 
 $ todoer pr show use-three-for-b --summary
 use-three-for-b   open  by me@example.com

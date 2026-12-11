@@ -53,7 +53,6 @@ impl Document {
         }
     }
 
-    #[cfg(test)]
     pub fn has_front(&self) -> bool {
         self.has_front
     }
@@ -81,6 +80,11 @@ impl Document {
         }
         self.lines
             .push(Line::Field(key.to_string(), value.to_string()));
+    }
+
+    pub fn remove(&mut self, key: &str) {
+        self.lines
+            .retain(|line| !matches!(line, Line::Field(name, _) if name == key));
     }
 
     pub fn render(&self) -> String {
@@ -177,6 +181,12 @@ mod tests {
         assert_eq!(
             doc.render(),
             "---\ntitle: Port: the parser\nstatus: in-progress\nowner: \"me\"\n# a note\nauthor: me@example.com\n---\n\nBody text.\n"
+        );
+        doc.remove("status");
+        doc.remove("nope");
+        assert_eq!(
+            doc.render(),
+            "---\ntitle: Port: the parser\nowner: \"me\"\n# a note\nauthor: me@example.com\n---\n\nBody text.\n"
         );
     }
 

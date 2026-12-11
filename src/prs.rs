@@ -10,7 +10,7 @@ use crate::git;
 use crate::pr_view;
 use crate::project::{DATA_DIR, Lock, Project, read_file, write_file};
 use crate::review::{self, Comment, Review, Target, Tree};
-use crate::todos::{remove_todo, slug, todo_file, todo_path, valid_name};
+use crate::todos::{check_name, remove_todo, todo_file, todo_path, valid_name};
 use std::path::{Path, PathBuf};
 
 pub const REVIEW: &str = "review.md";
@@ -217,20 +217,6 @@ pub struct SubmitOptions<'a> {
     pub update: bool,
 }
 
-fn check_name(name: &str) -> Result<(), String> {
-    if valid_name(name) {
-        return Ok(());
-    }
-    match slug(name, 60) {
-        good if good.is_empty() => Err(format!(
-            "\"{name}\" is not a pull request name - use lowercase letters, digits and hyphens, with a letter or digit at each end"
-        )),
-        good => Err(format!(
-            "\"{name}\" is not a pull request name - use {good}"
-        )),
-    }
-}
-
 /// The message of the squash in `pr.patch`, and the message that `pr apply --merge` proposes.
 fn merge_message(name: &str) -> String {
     format!("todoer: merge {name}")
@@ -292,7 +278,7 @@ pub fn submit(project: &Project, options: &SubmitOptions) -> Result<Submitted, S
         ));
     }
     if let Some(name) = options.name {
-        check_name(name)?;
+        check_name("pull request", name)?;
     }
     check_work_committed(project, &from, options.name)?;
     let pathspec = without_pr(options.name);

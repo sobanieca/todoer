@@ -479,6 +479,11 @@
       margin: 0 0 16px;
     }
 
+    .note.warn {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+    }
+
     .table-scroll {
       overflow-x: auto;
       margin: 0 0 16px;
@@ -614,6 +619,8 @@
               </ol>
             </li>
             <li><a href="#cases">Other cases</a></li>
+            <li><a href="#duties">Duties: temporary jobs</a></li>
+            <li><a href="#goals">Long goals</a></li>
             <li><a href="#commands">All commands</a></li>
           </ol>
         </nav>
@@ -643,6 +650,8 @@ wrote .claude/skills/todoer/SKILL.md  (Claude Code, Cursor)</span></pre>
               <li>todoer never commits. It changes the files in your working tree, and you decide when to commit them.</li>
               <li>A pull request lands in the working tree of the branch that it goes into. You check out that branch and run <code>pr submit --branch &lt;the branch of the work&gt;</code> there.</li>
               <li>todoer never pushes. Push when you want other people to see the change.</li>
+              <li>A duty is a temporary job for a set time, in a local folder <code>.todoer/duties/&lt;name&gt;/</code>. After its last day, todoer removes the folder with all its files. See <a href="#duties">Duties</a>.</li>
+              <li>A long goal is a big job in small items, in a local file <code>.todoer/goals/&lt;name&gt;.md</code>. <code>todoer goal exec</code> runs your agent in a loop until the goal is done. See <a href="#goals">Long goals</a>.</li>
             </ul>
           </section>
 
@@ -814,15 +823,67 @@ areas
 <span class="p">$ </span>todoer pr show add-rate-limiting -x e2e-tests,unit-tests</pre>
             <p><code>pr show --summary</code> takes <code>-a</code> and <code>-x</code> too.</p>
 
-            <h3>All your projects</h3>
-            <p>Outside a git repository, <code>todoer ls</code> lists the todos of each project in the current folder and in its subfolders, for example in <code>~/code</code>. Above the todos of a project, it shows the path of the project and the branch that is checked out there. todoer does not look into a linked worktree.</p>
-<pre class="shell"><span class="p">$ </span>cd ~/code &amp;&amp; todoer ls
-todoer  main
-  fix-login
+            <h3>Todos in your home folder</h3>
+            <p>The current folder sets the scope of todoer. In a git repository, todoer uses the <code>.todoer/</code> folder of that repository. Outside a git repository, it uses <code>~/.todoer/</code> in your home folder. Use it for todos that are not in a project.</p>
+<pre class="shell"><span class="p">$ </span>cd ~ &amp;&amp; todoer add pay-taxes
+~/.todoer/todos/pay-taxes.md
+<span class="p">$ </span>cd /tmp &amp;&amp; todoer ls
+pay-taxes</pre>
+            <p>todoer never reads the todos of another folder. To see the todos of a project, go to the folder of the project. The <code>pr</code> commands need a git repository.</p>
+          </section>
 
-work/api  feat/rate-limit
-  add-rate-limit  pr: rate-limit</pre>
-            <p>Only <code>ls</code> reads many projects. To use another command, go to the folder of the project.</p>
+          <section id="duties">
+            <h2>Duties: temporary jobs</h2>
+            <p>A duty is a temporary job for a set time, for example &ldquo;monitor production for error X for 7 days&rdquo;. A todo ends when the work is done. A duty ends at its last day.</p>
+            <div class="note warn"><b>A duty is temporary.</b> After the last day of a duty, the next todoer command removes its folder with all its files: <code>duty.md</code>, the scripts and the data. This is true also for a duty that is done. git ignores the folder, so git history does not keep it. Copy the results that you want to keep to another folder before the last day.</div>
+            <p>Tell your agent: &ldquo;watch the error log of production for 7 days, as a todoer duty&rdquo;. The agent adds the duty, and puts its scripts and its data in the folder that <code>duty add</code> prints:</p>
+<pre class="shell"><span class="p">$ </span>todoer duty add prod-errors --days 7 "# Watch error X"
+<span class="c">.todoer/duties/prod-errors/</span>
+<span class="p">$ </span>todoer ls
+<span class="c">fix-the-login-crash
+
+duties:
+  prod-errors  until 2026-12-18 (7 days left)  Watch error X</span></pre>
+            <ul>
+              <li><code>duty.md</code> holds the last day in <code>until</code>, and what the duty is: when to run each script and what each data file holds. Use <code>--until 2026-12-18</code> to give the day, or <code>--days N</code> for today + N.</li>
+              <li>A duty is local only. todoer writes <code>.todoer/duties/.gitignore</code> with <code>*</code>, so you do not commit a duty. Outside a git repository, the duties are in <code>~/.todoer/duties/</code>.</li>
+              <li>At the start of a session, an agent with the skill runs <code>todoer ls</code>. It names the active duties and asks you if it can work on one. To work on it, the agent reads <code>todoer duty show &lt;name&gt;</code> and follows <code>duty.md</code>.</li>
+              <li>To give a duty more time, run <code>duty add</code> again with a new last day. It keeps the files.</li>
+            </ul>
+            <h3>Mark a duty as done</h3>
+            <p>When the job is complete before its last day, mark it as done:</p>
+<pre class="shell"><span class="p">$ </span>todoer duty done prod-errors
+<span class="c">done: prod-errors - todoer removes the folder after 2026-12-18</span></pre>
+            <p><code>todoer ls</code> does not show a duty that is done, and the agents do not ask about it. todoer keeps the folder until the last day, so you can still read its data with <code>duty show</code>. Then todoer removes the folder. To remove it now, run <code>todoer duty rm prod-errors</code>. To make it active again, run <code>duty add</code> with a new last day.</p>
+          </section>
+
+          <section id="goals">
+            <h2>Long goals</h2>
+            <p>A long goal is a big job that an agent does with nobody to watch it, for some hours, also after its usage limit. <code>todoer goal exec</code> starts the agent again and again. Each run does one small item. The goal file is the memory between the runs.</p>
+            <p>Tell your agent: &ldquo;move the login to the new auth service, as a todoer long goal&rdquo;. The agent splits the goal into small items, each with how to check it, and shows them to you. When you agree, it writes the goal:</p>
+<pre class="shell"><span class="p">$ </span>todoer goal add migrate-auth &lt; goal.md
+<span class="c">.todoer/goals/migrate-auth.md</span></pre>
+            <ul>
+              <li>The front matter holds <code>command:</code>, the agent command of one run, for example <code>claude -p --permission-mode auto "Run 'todoer goal next migrate-auth' and do what it says"</code>, and <code>status: in-progress</code>.</li>
+              <li>The <code>- [ ]</code> lines under <code>## Items</code> are the items. Progress, Decisions and Blocked are for the agent and for you.</li>
+              <li>A goal is local only. todoer writes <code>.todoer/goals/.gitignore</code> with <code>*</code>. Outside a git repository, the goals are in <code>~/.todoer/goals/</code>.</li>
+            </ul>
+            <h3>Run the loop</h3>
+            <p>Start the loop in a terminal or in a tmux window, because it runs for hours:</p>
+<pre class="shell"><span class="p">$ </span>todoer goal exec migrate-auth
+<span class="c">goal migrate-auth: 9/20 (45%) in-progress
+[14:02] run 12 - next item: Add the token refresh endpoint
+  &lt;the output of the agent&gt;
+[14:31] run 12 ended (exit 0, 29m) - ticked 1 item - 10/20 (50%)
+[14:40] run 13 failed (exit 1, 8m) - retry at 14:55
+[16:10] DONE - 20/20 in 14 runs, 2h08m</span></pre>
+            <ul>
+              <li>Each run reads <code>todoer goal next &lt;name&gt;</code>: the rules of one run and the goal file. It does one item, checks it, commits it if your git rules allow, ticks it and sets the status.</li>
+              <li>After a run that fails, for example at the usage limit, the loop waits 15 minutes and tries again.</li>
+              <li>The loop stops on <code>status: done</code>, on <code>status: blocked</code>, and after 3 runs in a row that tick no item. It reads the status only from the front matter, so a &ldquo;STATUS: DONE&rdquo; in the text does not stop it. A missing or unknown status stops it with a message.</li>
+              <li>To see the status from another terminal, run <code>todoer goal show migrate-auth</code>, or ask your agent. <code>todoer ls</code> shows the goal as <code>running</code>.</li>
+              <li>When the goal is blocked, read Blocked in the goal file, do what it asks, set <code>status: in-progress</code> and run <code>goal exec</code> again. When you do not need the goal, run <code>todoer goal rm migrate-auth</code>.</li>
+            </ul>
           </section>
 
           <section id="commands">
@@ -833,9 +894,18 @@ work/api  feat/rate-limit
                 <thead><tr><th>Command</th><th>Does</th></tr></thead>
                 <tbody>
                   <tr><td><code>todoer add &lt;name&gt; [text]</code></td><td>adds a todo</td></tr>
-                  <tr><td><code>todoer ls [--json]</code></td><td>lists the todos</td></tr>
+                  <tr><td><code>todoer ls [--json]</code></td><td>lists the todos, the active duties and the goals</td></tr>
                   <tr><td><code>todoer show &lt;name&gt; [--json]</code></td><td>prints all the data of a todo</td></tr>
                   <tr><td><code>todoer done &lt;name&gt;...</code></td><td>removes the todos</td></tr>
+                  <tr><td><code>todoer duty add &lt;name&gt; (--days N | --until YYYY-MM-DD) [text]</code></td><td>adds a temporary duty, or sets a new last day</td></tr>
+                  <tr><td><code>todoer duty show &lt;name&gt;</code></td><td>prints the folder, the last day, the files and <code>duty.md</code></td></tr>
+                  <tr><td><code>todoer duty done &lt;name&gt;...</code></td><td>marks the duties as done; todoer keeps the folders until the last day</td></tr>
+                  <tr><td><code>todoer duty rm &lt;name&gt;...</code></td><td>removes the duties now</td></tr>
+                  <tr><td><code>todoer goal add &lt;name&gt; [text]</code></td><td>writes a long goal; its front matter holds the command and the status</td></tr>
+                  <tr><td><code>todoer goal exec &lt;name&gt; [--quiet]</code></td><td>runs the command of the goal in a loop until the status stops it</td></tr>
+                  <tr><td><code>todoer goal next &lt;name&gt;</code></td><td>prints the rules of one run and the goal file, for the agent</td></tr>
+                  <tr><td><code>todoer goal show &lt;name&gt;</code></td><td>prints the status, the items, the goal file and the end of the log</td></tr>
+                  <tr><td><code>todoer goal rm &lt;name&gt;...</code></td><td>removes the goals and their logs</td></tr>
                   <tr><td><code>todoer pr submit --branch b -n name [-m text] [--update]</code></td><td>writes the work of <code>b</code> as a pull request into the current branch, no commit</td></tr>
                   <tr><td><code>todoer pr ls [--json]</code></td><td>lists the pull requests</td></tr>
                   <tr><td><code>todoer pr show &lt;pr&gt; [file...] [--summary] [-a area,...] [-x area,...]</code></td><td>shows the change and the comments</td></tr>

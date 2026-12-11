@@ -1,7 +1,23 @@
-//! The terminal: stdin and `$PAGER`.
+//! The terminal: stdin, `$PAGER` and a closed stdout pipe.
 
 use std::io::{IsTerminal, Read, Write};
 use std::process::{Command, Stdio};
+
+#[cfg(unix)]
+pub fn stop_quietly_on_closed_pipe() {
+    const SIGPIPE: i32 = 13;
+    const SIG_DFL: usize = 0;
+    unsafe extern "C" {
+        fn signal(signum: i32, handler: usize) -> usize;
+    }
+    // SAFETY: main calls this before other threads start, and SIG_DFL is a valid action.
+    unsafe {
+        signal(SIGPIPE, SIG_DFL);
+    }
+}
+
+#[cfg(not(unix))]
+pub fn stop_quietly_on_closed_pipe() {}
 
 pub fn stdin_is_terminal() -> bool {
     std::io::stdin().is_terminal()

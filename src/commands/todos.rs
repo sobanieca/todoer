@@ -1,16 +1,19 @@
-//! `ls`, `show`, `add` and `done`. No command commits.
+//! `ls`, `show`, `add` and `done`, on the todos of the root. `ls` also lists the active duties
+//! and the goals.
+//! No command commits.
 
 use crate::args::{Args, Flag, switch};
 use crate::colors;
-use crate::git;
+use crate::commands::duties::{duty_json, until_text};
+use crate::commands::goals::{goal_json, print_goals};
+use crate::dates;
+use crate::duties::{self, Duty};
+use crate::goals;
 use crate::json::{self, Value};
 use crate::project::{Project, write_file};
 use crate::prs::{self, Pr};
 use crate::terminal;
-use crate::todos::{
-    Todo, Todos, check_name, name_of, remove_todo, todo_file, todo_path, todos_dir,
-};
-use std::path::{Path, PathBuf};
+use crate::todos::{Todo, Todos, check_name, name_of, remove_todo, todo_file, todo_path};
 
 pub const LS_FLAGS: &[Flag] = &[switch("json", None)];
 
@@ -43,31 +46,75 @@ pub fn todo_json(prs: &[Pr], todo: &Todo) -> Vec<(&'static str, Value)> {
     ]
 }
 
+fn print_duties(duties: &[Duty], today: dates::Date) {
+    let name_width = duties.iter().map(|duty| duty.name.len()).max().unwrap_or(0);
+    let untils: Vec<String> = duties.iter().map(|duty| until_text(duty, today)).collect();
+    let until_width = untils
+        .iter()
+        .map(|text| colors::width(text))
+        .max()
+        .unwrap_or(0);
+    println!("duties:");
+    for (duty, until) in duties.iter().zip(&untils) {
+        let line = format!(
+            "  {}  {}  {}",
+            colors::pad(&duty.name, name_width),
+            colors::pad(until, until_width),
+            duty.title()
+        );
+        println!("{}", line.trim_end());
+    }
+}
+
 pub fn ls(args: &Args) -> Result<(), String> {
     args.expect_positional(0, 0, "todoer ls [--json]")?;
-    let cwd = std::env::current_dir()
-        .map_err(|error| format!("cannot read the current folder: {error}"))?;
-    if git::toplevel(&cwd).is_none() {
-        return ls_projects(args, &cwd);
-    }
-    let project = Project::find_from(&cwd)?;
+    let project = Project::find()?;
     let todos = Todos::load(&project.root)?;
     todos.print_warnings();
     let open = prs::list(&project)?;
+    let active = duties::active(duties::load(&project.root)?);
+    let goals = goals::load(&project.root)?;
+    let today = if active.is_empty() {
+        None
+    } else {
+        Some(dates::today()?)
+    };
     if args.has("json") {
         let items = todos
             .items
             .iter()
             .map(|todo| Value::object(todo_json(&open, todo)))
             .collect();
-        println!("{}", json::stringify(&Value::Array(items)));
+        let duties = today
+            .map(|today| {
+                active
+                    .iter()
+                    .map(|duty| duty_json(&project, duty, today))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let goals = goals.iter().map(|goal| goal_json(&project, goal)).collect();
+        let all = Value::object(vec![
+            ("todos", Value::Array(items)),
+            ("duties", Value::Array(duties)),
+            ("goals", Value::Array(goals)),
+        ]);
+        println!("{}", json::stringify(&all));
         return Ok(());
     }
     if todos.items.is_empty() {
         println!("no todos");
-        return Ok(());
+    } else {
+        print_rows(&todos, &open, "");
     }
-    print_rows(&todos, &open, "");
+    if let Some(today) = today {
+        println!();
+        print_duties(&active, today);
+    }
+    if !goals.is_empty() {
+        println!();
+        print_goals(&project, &goals);
+    }
     Ok(())
 }
 
@@ -84,13 +131,13 @@ pub fn show(args: &Args) -> Result<(), String> {
     let text = todo.text.trim();
     if args.has("json") {
         let mut fields = todo_json(&open, todo);
-        fields.push(("file", Value::str(&todo_path(&name))));
+        fields.push(("file", Value::str(&project.display(&todo_path(&name)))));
         fields.push(("text", Value::str(text)));
         println!("{}", json::stringify(&Value::object(fields)));
         return Ok(());
     }
     let rows = [
-        ("file", vec![todo_path(&name)]),
+        ("file", vec![project.display(&todo_path(&name))]),
         ("pr", prs::names_with_comments(&prs::of_todo(&open, &name))),
     ];
     println!("{}", colors::bold(&name));
@@ -109,94 +156,12 @@ pub fn show(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
-fn projects_in(folder: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    collect_projects(folder, &mut found);
-    found.sort();
-    found
-}
-
-fn collect_projects(folder: &Path, found: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(folder) else {
-        return;
-    };
-    for entry in entries.filter_map(Result::ok) {
-        let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        let hidden = entry.file_name().to_string_lossy().starts_with('.');
-        if !is_folder || hidden {
-            continue;
-        }
-        let path = entry.path();
-        if path.join(".git").is_dir() {
-            if todos_dir(&path).is_dir() {
-                found.push(path);
-            }
-        } else if !path.join(".git").exists() {
-            collect_projects(&path, found);
-        }
-    }
-}
-
-fn ls_projects(args: &Args, folder: &Path) -> Result<(), String> {
-    let projects = projects_in(folder);
-    if projects.is_empty() {
-        return Err(
-            "this folder is not in a git repository, and no folder in it has todos - run todoer in a project"
-                .to_string(),
-        );
-    }
-    let mut items = Vec::new();
-    let mut printed = false;
-    for root in &projects {
-        let name = root
-            .strip_prefix(folder)
-            .unwrap_or(root)
-            .components()
-            .map(|part| part.as_os_str().to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join("/");
-        let project = Project::find_from(root)?;
-        let branch = project.branch_name()?;
-        let open = prs::list(&project)?;
-        let todos = Todos::load(root)?;
-        for problem in todos.problems() {
-            crate::logger::warn(&format!("{name}: {problem}"));
-        }
-        if args.has("json") {
-            for todo in &todos.items {
-                let mut fields = vec![
-                    ("project", Value::str(&name)),
-                    ("branch", Value::str(&branch)),
-                ];
-                fields.extend(todo_json(&open, todo));
-                items.push(Value::object(fields));
-            }
-            continue;
-        }
-        if todos.items.is_empty() {
-            continue;
-        }
-        if printed {
-            println!();
-        }
-        println!("{}  {}", colors::bold(&name), colors::gray(&branch));
-        print_rows(&todos, &open, "  ");
-        printed = true;
-    }
-    if args.has("json") {
-        println!("{}", json::stringify(&Value::Array(items)));
-    } else if !printed {
-        println!("no todos");
-    }
-    Ok(())
-}
-
 pub fn add(args: &Args) -> Result<(), String> {
     let usage = "todoer add <name> [text]";
     let Some(name) = args.positional.first() else {
         return Err(format!("a todo needs a name - use {usage}"));
     };
-    check_name(name)?;
+    check_name("todo", name)?;
     let project = Project::find()?;
     let _lock = project.lock()?;
     let todos = Todos::load(&project.root)?;
@@ -215,7 +180,7 @@ pub fn add(args: &Args) -> Result<(), String> {
         format!("{text}\n")
     };
     write_file(&todo_file(&project.root, name), &content)?;
-    println!("{}", todo_path(name));
+    println!("{}", project.display(&todo_path(name)));
     Ok(())
 }
 

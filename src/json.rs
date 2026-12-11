@@ -2,6 +2,7 @@
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
+    Bool(bool),
     Number(f64),
     String(String),
     Array(Vec<Value>),
@@ -55,6 +56,7 @@ fn write(value: &Value, depth: usize, out: &mut String) {
     let indent = "  ".repeat(depth + 1);
     let close = "  ".repeat(depth);
     match value {
+        Value::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
         Value::Number(n) => {
             if n.fract() == 0.0 && n.abs() < 1e15 {
                 out.push_str(&format!("{}", *n as i64));
