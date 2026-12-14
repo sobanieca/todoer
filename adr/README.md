@@ -15,7 +15,7 @@ field. When a decision changes, replace the file. When it is dropped, delete the
 | [an-update-replaces-the-pull-request](an-update-replaces-the-pull-request.md) | `-n <pr> --update` writes the pull request again and removes the review |
 | [a-pull-request-carries-its-todo-changes](a-pull-request-carries-its-todo-changes.md) | the patch holds the changes of `.todoer/` except its own folder; todos have no labels and no dependencies |
 | [code-areas](code-areas.md)                                                 | the summary counts the changes in each area; `-a` and `-x` filter the review |
-| [duties](duties.md)                                                         | a duty is a local folder with a last day; todoer removes it after that day; `done` hides it |
+| [duties](duties.md)                                                         | a duty is a local folder with a last day; after that day todoer moves it to `~/.todoer/trash/` for 30 days; `done` hides it |
 | [long-goals](long-goals.md)                                                 | `goal exec` runs an agent command in a loop; the status in the front matter stops it |
 
 ## Workflow

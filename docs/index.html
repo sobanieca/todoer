@@ -1708,7 +1708,7 @@ Add a test for the retry path.</pre>
 <span class="k">unit-tests:</span>  *.test.js</pre>
             </div>
             <div class="fv" data-file="duty" hidden>
-              <div class="viewer-head"><span class="fp">.todoer/duties/prod-errors/duty.md</span><p>A duty: a temporary job, with its scripts and its data in the same folder. It is local only: git ignores <code>.todoer/duties/</code>. <b>After the <code>until</code> day, todoer removes the folder with all its files.</b></p></div>
+              <div class="viewer-head"><span class="fp">.todoer/duties/prod-errors/duty.md</span><p>A duty: a temporary job, with its scripts and its data in the same folder. It is local only: git ignores <code>.todoer/duties/</code>. <b>After the <code>until</code> day, todoer moves the folder to the trash, <code>~/.todoer/trash/</code>, and removes it from there 30 days later.</b></p></div>
 <pre><span class="fm">---</span>
 <span class="k">until:</span> 2026-12-18
 <span class="fm">---</span>
@@ -1858,14 +1858,14 @@ Move the login to the new auth service.
 duties:
   prod-errors  until 2026-12-18 (7 days left)  Watch error X</span>
 <span class="p">$ </span>todoer duty done prod-errors
-<span class="c">done: prod-errors - todoer removes the folder after 2026-12-18</span></pre>
-          <p class="warn-box"><b>A duty is temporary.</b> After its last day, the next todoer command removes the folder of the duty with all its files, also when the duty is done. git ignores the folder, so git does not keep them. Copy the results that you want to keep to another folder.</p>
+<span class="c">done: prod-errors - todoer moves the folder to the trash after 2026-12-18</span></pre>
+          <p class="warn-box"><b>A duty is temporary.</b> After its last day, the next todoer command moves the folder of the duty to the trash, <code>~/.todoer/trash/</code>, with a warning, also when the duty is done. 30 days later, todoer removes the folder from the trash. git ignores the folder, so git does not keep the files. Copy the results that you want to keep to another folder.</p>
         </div>
         <ol class="steps">
           <li><strong>Add a duty</strong>Ask your agent for a temporary job. It runs <code>todoer duty add</code> with the last day, <code>--days 7</code> or <code>--until 2026-12-18</code>, and puts its scripts and its data in the folder.</li>
           <li><strong>Continue it in the next session</strong>At the start of a session, the agent runs <code>todoer ls</code>, names the active duties and asks you if it can work on one. It reads <code>todoer duty show</code> and follows <code>duty.md</code>.</li>
           <li><strong>Mark it as done</strong>When the job is complete early, <code>todoer duty done</code> hides the duty: <code>ls</code> does not show it, and the agents do not ask about it. The folder stays until the last day, so you can still read the data.</li>
-          <li><strong>todoer removes it</strong>After the last day, the next todoer command removes the folder and prints its name. A duty is local only: git ignores <code>.todoer/duties/</code>.</li>
+          <li><strong>todoer moves it to the trash</strong>After the last day, the next todoer command moves the folder to <code>~/.todoer/trash/</code> and prints a warning. <code>duty rm</code> also moves a duty there. <code>todoer trash</code> lists the trash, and <code>todoer trash clear --confirm</code> empties it. <code>todoer trash restore</code> moves a duty back, with 30 more days when its last day is past. 30 days later, todoer removes the folder from the trash. A duty is local only: git ignores <code>.todoer/duties/</code>.</li>
         </ol>
       </section>
 

@@ -161,7 +161,7 @@ until: 2026-12-13
 # Monitor production for error Y
 
 $ todoer duty done backup
-done: backup - todoer removes the folder after 2026-12-12
+done: backup - todoer moves the folder to the trash after 2026-12-12
 
 --- .todoer/duties/backup/duty.md
 ---
@@ -203,7 +203,7 @@ duties:
   prod-errors  until 2026-12-13 (1 day left)  Monitor production for error Y
 --- stderr
 warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
-removed the expired duty last (1 file)
+warning: moved the expired duty last (1 file) to ~/.todoer/trash/last/ - todoer removes it from the trash after 2027-01-11
 warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
 
 $ TODOER_TODAY=2026-12-13 todoer ls
@@ -214,7 +214,7 @@ duties:
   no-file      no valid until date
   prod-errors  until 2026-12-13 (last day)  Monitor production for error Y
 --- stderr
-removed the expired duty backup (1 file)
+warning: moved the expired duty backup (1 file) to ~/.todoer/trash/backup/ - todoer removes it from the trash after 2027-01-12
 warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
 warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
 
@@ -223,13 +223,60 @@ exit code: 1
 --- stderr
 warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
 warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
-removed the expired duty prod-errors (3 files)
+warning: moved the expired duty prod-errors (3 files) to ~/.todoer/trash/prod-errors/ - todoer removes it from the trash after 2027-01-13
 error: there is no duty prod-errors - run todoer ls
 
 $ ls -A .todoer/duties
 .gitignore
 bad-until
 no-file
+
+$ ls -R ../home/.todoer/trash && cat ../home/.todoer/trash/prod-errors/duty.md
+../home/.todoer/trash:
+backup
+last
+prod-errors
+
+../home/.todoer/trash/backup:
+duty.md
+
+../home/.todoer/trash/last:
+duty.md
+
+../home/.todoer/trash/prod-errors:
+check.sh
+data
+duty.md
+
+../home/.todoer/trash/prod-errors/data:
+known.json
+---
+until: 2026-12-13
+removed: 2026-12-14
+from: <tmp>/repo/.todoer/duties/prod-errors
+---
+# Monitor production for error Y
+
+$ TODOER_TODAY=2027-01-13 todoer ls && ls ../home/.todoer/trash
+fix-login
+
+duties:
+  bad-until  no valid until date  A typo
+  no-file    no valid until date
+prod-errors
+--- stderr
+warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
+warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
+
+$ TODOER_TODAY=2027-01-14 todoer ls && ls ../home/.todoer/trash
+fix-login
+
+duties:
+  bad-until  no valid until date  A typo
+  no-file    no valid until date
+--- stderr
+warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
+warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
 
 $ todoer duty done bad-until
 exit code: 1
@@ -240,13 +287,77 @@ error: duty bad-until has no valid until date - fix .todoer/duties/bad-until/dut
 
 $ todoer duty rm no-file bad-until && todoer duty rm no-file
 exit code: 1
-removed the duty no-file (1 file)
-removed the duty bad-until (1 file)
+moved the duty no-file (1 file) to ~/.todoer/trash/no-file/ - todoer removes it from the trash after 2027-01-10
+moved the duty bad-until (1 file) to ~/.todoer/trash/bad-until/ - todoer removes it from the trash after 2027-01-10
 --- stderr
 warning: duty bad-until has no valid until date - fix .todoer/duties/bad-until/duty.md
 warning: duty no-file has no valid until date - fix .todoer/duties/no-file/duty.md
 error: there is no duty no-file - run todoer ls
 
-$ ls -A .todoer/duties
+$ ls -A .todoer/duties && cat ../home/.todoer/trash/no-file/duty.md
 .gitignore
+---
+removed: 2026-12-11
+from: <tmp>/repo/.todoer/duties/no-file
+---
+
+$ TODOER_TODAY=2026-12-20 todoer trash
+trash ~/.todoer/trash/:
+  bad-until  kept until 2027-01-10 (21 days left)  A typo
+             from <tmp>/repo/.todoer/duties/bad-until
+  no-file    kept until 2027-01-10 (21 days left)
+             from <tmp>/repo/.todoer/duties/no-file
+
+$ todoer trash nope
+exit code: 1
+--- stderr
+error: unknown command "todoer trash nope"
+use:
+  todoer trash
+  todoer trash restore <name>...
+  todoer trash clear [-c | --confirm]
+
+$ todoer trash clear now
+exit code: 1
+--- stderr
+error: use: todoer trash clear [-c | --confirm]
+
+$ todoer trash --help
+use:
+  todoer trash
+  todoer trash restore <name>...
+  todoer trash clear [-c | --confirm]
+
+$ todoer trash restore
+exit code: 1
+--- stderr
+error: use: todoer trash restore <name>...
+
+$ todoer trash restore nope
+exit code: 1
+--- stderr
+error: there is no folder nope in the trash - run todoer trash
+
+$ todoer trash restore bad-until && head -4 .todoer/duties/bad-until/duty.md
+restored bad-until to <tmp>/repo/.todoer/duties/bad-until/ (1 file)
+---
+until: 2027-01-10
+---
+# A typo
+--- stderr
+warning: the duty bad-until had no valid until date - todoer set its last day to 2027-01-10
+
+$ todoer trash clear
+trash ~/.todoer/trash/:
+  no-file  kept until 2027-01-10 (30 days left)
+           from <tmp>/repo/.todoer/duties/no-file
+
+run todoer trash clear --confirm to remove 1 folder now
+
+$ todoer trash clear -c && ls -A ../home/.todoer/trash
+removed ~/.todoer/trash/no-file/ (2 files)
+
+$ todoer trash && todoer trash clear --confirm
+the trash is empty
+the trash is empty
 

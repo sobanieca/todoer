@@ -28,11 +28,20 @@ Duties:
   duty show <name>          print the folder, the last day, the state, the files and duty.md
   duty done <name>...       mark the duties as done: ls does not show them, and todoer keeps
                             the folder until the last day
-  duty rm <name>...         remove the folders of the duties now
+  duty rm <name>...         move the folders of the duties to the trash now
 
   A duty is temporary and local only: git ignores .todoer/duties/. After the last day of a duty,
-  the next todoer command removes its folder with all its files. Keep the results that you need
-  outside the folder.
+  the next todoer command moves its folder to the trash, ~/.todoer/trash/, with a warning. 30 days
+  later, todoer removes the folder from the trash. Keep the results that you need outside the
+  folder.
+
+Trash:
+  trash                     list the folders in the trash ~/.todoer/trash/, of all scopes: the
+                            day todoer removes each, its title and the folder it came from
+  trash restore <name>...   move the folders back to the folders they came from; for a duty
+                            after its last day, set the last day to today + 30 days
+  trash clear [-c | --confirm]
+                            list the folders in the trash; with --confirm, remove them now
 
 Long goals:
   goal add <name> [text]    write the goal .todoer/goals/<name>.md; the text can come on stdin;

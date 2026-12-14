@@ -37,7 +37,8 @@ todoer is not released yet. Until version `1.0.0`, any part of it can change.
 - Code areas show how much of a pull request changes each part of the code.
 - A duty is a temporary job for a set time, for example "monitor production for error X for 7
   days". It is a local folder `.todoer/duties/<name>/` with `duty.md` and the scripts and the data of
-  the job. **A duty is temporary: after its last day, todoer removes the folder with all its files.**
+  the job. **A duty is temporary: after its last day, todoer moves the folder to the trash,
+  `~/.todoer/trash/`, and removes it from there 30 days later.**
   Keep the results that you need outside the folder.
 - A long goal is a big job in small items, in a local file `.todoer/goals/<name>.md`.
   `todoer goal exec` runs the agent in a loop, one item in each run, until `status: done` in the
@@ -114,6 +115,10 @@ The guide is at https://adam.sobaniec.com/todoer/guide.html. The commands are in
 todoer duty add prod-errors --days 7 "# Monitor production for error X"
 todoer ls                  # the todos, then the active duties with their last day
 todoer duty done prod-errors
+todoer duty rm prod-errors # moves the folder to the trash now
+todoer trash               # the folders in ~/.todoer/trash/, of all scopes
+todoer trash restore prod-errors  # moves it back; an expired duty gets 30 more days
+todoer trash clear -c      # removes them now; without -c, only lists them
 ```
 
 - `duty add` writes `.todoer/duties/prod-errors/duty.md` with `until: <last day>`. Put the scripts
@@ -121,11 +126,12 @@ todoer duty done prod-errors
 - At the start of a session, an agent with the skill runs `todoer ls`. It names the active duties
   and asks you if it can work on one.
 - `duty done` marks a duty as done before its last day. `ls` does not show it, and the agents do
-  not ask about it. todoer keeps the folder until the last day, and then removes it.
+  not ask about it. todoer keeps the folder until the last day, and then moves it to the trash.
 
-> **A duty is temporary.** After the last day, the next todoer command removes the folder of the
-> duty with all its files, also when the duty is done. git does not keep them. Copy the results
-> that you need to another folder before the last day.
+> **A duty is temporary.** After the last day, the next todoer command moves the folder of the
+> duty to the trash, `~/.todoer/trash/`, and prints a warning. This is true also when the duty is
+> done. 30 days later, todoer removes the folder from the trash. git does not keep the files. Copy
+> the results that you need to another folder before the last day.
 
 ## Long goals
 

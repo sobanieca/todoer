@@ -1,6 +1,6 @@
 //! Finds the root of the current folder, holds the lock, and stages the changes of a merge.
-//! The root is the root of the git repository, or HOME outside a git repository. `find` removes
-//! the expired duties of the root. todoer never commits.
+//! The root is the root of the git repository, or HOME outside a git repository. `find` moves
+//! the expired duties of the root to the trash, and empties the old folders of the trash. todoer never commits.
 
 use crate::git;
 use std::path::{Component, Path, PathBuf};
@@ -19,7 +19,8 @@ impl Project {
         let cwd = std::env::current_dir()
             .map_err(|error| format!("cannot read the current folder: {error}"))?;
         let project = Project::find_from(&cwd)?;
-        crate::duties::remove_expired(&project)?;
+        crate::duties::move_expired(&project)?;
+        crate::trash::remove_old()?;
         Ok(project)
     }
 

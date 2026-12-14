@@ -6,7 +6,8 @@ The current folder sets the scope of todoer:
   in any checkout and on any branch. This is true also when the folder does not exist yet.
 - Outside a git repository, todoer reads and writes `~/.todoer/` in the home folder.
 
-todoer never reads the `.todoer/` folder of another repository or of a subfolder. It does not know
+todoer never reads the `.todoer/` folder of another repository or of a subfolder. The trash of the
+expired duties, `~/.todoer/trash/`, is the only folder for all scopes. todoer does not know
 a main branch, and it has no settings file. todoer never commits: you decide when to commit its
 changes.
 
@@ -61,16 +62,20 @@ To see the todos of a project, go to the folder of the project.
 A duty is a temporary job for a set time, for example "monitor production for error X for 7
 days". A todo ends when the work is done. A duty ends at its last day.
 
-> **A duty is temporary.** After the last day of a duty, the next todoer command removes its
-> folder with all its files. This is true also for a duty that is done. git does not keep the
-> files. Copy the results that you need to a folder outside `.todoer/duties/`.
+> **A duty is temporary.** After the last day of a duty, the next todoer command moves its
+> folder to the trash, `~/.todoer/trash/`, and prints a warning. 30 days later, todoer removes the
+> folder from the trash. This is true also for a duty that is done. git does not keep the files.
+> Copy the results that you need to a folder outside `.todoer/duties/`.
 
 | Command                                                    | Does                                          |
 | ---------------------------------------------------------- | --------------------------------------------- |
 | `todoer duty add <name> (--days N \| --until YYYY-MM-DD) [text]` | adds the duty `.todoer/duties/<name>/`, or sets a new last day |
 | `todoer duty show <name>`                                  | prints the folder, the last day, the state, the files and `duty.md` |
 | `todoer duty done <name>...`                               | marks the duties as done                      |
-| `todoer duty rm <name>...`                                 | removes the folders of the duties now         |
+| `todoer duty rm <name>...`                                 | moves the folders of the duties to the trash now |
+| `todoer trash`                                             | lists the folders in the trash                |
+| `todoer trash restore <name>...`                           | moves the folders back to their duty folders  |
+| `todoer trash clear [-c \| --confirm]`                     | lists the trash; with `--confirm`, removes its folders now |
 
 - A duty is a folder with `duty.md` and the files of the job, such as scripts and data. There is
   no command to add a file. Copy or write the files into the folder that `duty add` prints.
@@ -81,7 +86,7 @@ days". A todo ends when the work is done. A duty ends at its last day.
 - A date has day accuracy: `YYYY-MM-DD`. todoer reads today from `date +%F`, in the local time
   zone.
 - `--until 2026-12-18` gives the last day. The duty is active on 2026-12-18. The first todoer
-  command on 2026-12-19 or later removes it. `--days N` sets the last day to today + N. `--days 0`
+  command on 2026-12-19 or later moves it to the trash. `--days N` sets the last day to today + N. `--days 0`
   sets it to today. A last day before today is an error.
 - A new duty needs a text: what the duty is, when to run each script and what each data file
   holds. The text can come on stdin. The first heading of the text is the title that `ls` shows.
@@ -89,13 +94,28 @@ days". A todo ends when the work is done. A duty ends at its last day.
   a text, it also replaces the text of `duty.md`. It keeps the other files.
 - `duty done` marks a duty as done before its last day. It writes `done: <today>` in `duty.md`.
   `ls` and `ls --json` do not show a duty that is done, and the agents do not ask about it.
-  `duty show` still shows it. todoer keeps the folder until the last day, then removes it. To make
-  the duty active again, run `duty add` with a new last day. To remove the folder now, run
-  `duty rm`.
-- Each todoer command that reads the scope removes the expired duties first. It prints one line on
-  stderr for each duty: `removed the expired duty prod-errors (3 files)`.
-- todoer removes a folder only when `duty.md` has a valid `until` date before today. It keeps a
-  folder with no `duty.md` or with a bad `until`, and prints a warning. A typo never removes data.
+  `duty show` still shows it. todoer keeps the folder until the last day, then moves it to the
+  trash. To make the duty active again, run `duty add` with a new last day. To move the folder
+  to the trash now, run `duty rm`.
+- Each todoer command that reads the scope moves the expired duties to the trash first. It prints
+  a warning on stderr for each duty:
+  `warning: moved the expired duty prod-errors (3 files) to ~/.todoer/trash/prod-errors/ - todoer removes it from the trash after 2027-01-18`.
+- todoer moves a folder only when `duty.md` has a valid `until` date before today. It keeps a
+  folder with no `duty.md` or with a bad `until`, and prints a warning. A typo never moves data.
+- The trash is one folder for all scopes. todoer writes `removed: <today>` and `from: <folder>` in
+  `duty.md` of the moved folder. If the trash has a folder with the same name, todoer adds `-2`,
+  `-3` and so on.
+- Each todoer command that reads the scope also removes the folders of the trash with `removed`
+  more than 30 days before today. To get a duty back before that, run `trash restore`.
+- `trash` lists the folders in the trash, of all scopes. For each folder, it prints the last day
+  in the trash, the title and the folder that it came from.
+- `trash restore <name>` moves a folder of the trash back to the folder in its `from`, from any
+  folder. It removes `removed` and `from` from `duty.md`. When the last day is before today, or
+  is not valid, it sets the last day to today + 30 days and prints a warning:
+  `warning: the duty backup ended on 2026-12-12 - todoer set its last day to 2027-01-13`. It stops
+  with an error when a duty folder with that name exists.
+- `trash clear` lists the folders in the trash and changes nothing. `trash clear --confirm` (or
+  `-c`) removes all the folders of the trash now.
 - todoer does not stop a script that still runs from the folder of a duty. Write a script that
   runs for a long time so that it stops after the last day.
 
@@ -108,7 +128,20 @@ fix-login
 duties:
   prod-errors  until 2026-12-18 (7 days left)  Monitor production for error X
 $ todoer duty done prod-errors
-done: prod-errors - todoer removes the folder after 2026-12-18
+done: prod-errors - todoer moves the folder to the trash after 2026-12-18
+$ todoer trash
+trash ~/.todoer/trash/:
+  backup  kept until 2027-01-12 (29 days left)  Watch the backup
+          from ~/code/shop/.todoer/duties/backup
+$ todoer trash clear
+trash ~/.todoer/trash/:
+  backup  kept until 2027-01-12 (29 days left)  Watch the backup
+          from ~/code/shop/.todoer/duties/backup
+
+run todoer trash clear --confirm to remove 1 folder now
+$ todoer trash restore backup
+restored backup to ~/code/shop/.todoer/duties/backup/ (1 file)
+warning: the duty backup ended on 2026-12-12 - todoer set its last day to 2027-01-13
 ```
 
 ## Long goals

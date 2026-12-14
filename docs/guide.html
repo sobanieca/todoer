@@ -650,7 +650,7 @@ wrote .claude/skills/todoer/SKILL.md  (Claude Code, Cursor)</span></pre>
               <li>todoer never commits. It changes the files in your working tree, and you decide when to commit them.</li>
               <li>A pull request lands in the working tree of the branch that it goes into. You check out that branch and run <code>pr submit --branch &lt;the branch of the work&gt;</code> there.</li>
               <li>todoer never pushes. Push when you want other people to see the change.</li>
-              <li>A duty is a temporary job for a set time, in a local folder <code>.todoer/duties/&lt;name&gt;/</code>. After its last day, todoer removes the folder with all its files. See <a href="#duties">Duties</a>.</li>
+              <li>A duty is a temporary job for a set time, in a local folder <code>.todoer/duties/&lt;name&gt;/</code>. After its last day, todoer moves the folder to the trash, <code>~/.todoer/trash/</code>, and removes it from there 30 days later. See <a href="#duties">Duties</a>.</li>
               <li>A long goal is a big job in small items, in a local file <code>.todoer/goals/&lt;name&gt;.md</code>. <code>todoer goal exec</code> runs your agent in a loop until the goal is done. See <a href="#goals">Long goals</a>.</li>
             </ul>
           </section>
@@ -835,7 +835,7 @@ pay-taxes</pre>
           <section id="duties">
             <h2>Duties: temporary jobs</h2>
             <p>A duty is a temporary job for a set time, for example &ldquo;monitor production for error X for 7 days&rdquo;. A todo ends when the work is done. A duty ends at its last day.</p>
-            <div class="note warn"><b>A duty is temporary.</b> After the last day of a duty, the next todoer command removes its folder with all its files: <code>duty.md</code>, the scripts and the data. This is true also for a duty that is done. git ignores the folder, so git history does not keep it. Copy the results that you want to keep to another folder before the last day.</div>
+            <div class="note warn"><b>A duty is temporary.</b> After the last day of a duty, the next todoer command moves its folder to the trash, <code>~/.todoer/trash/</code>, with <code>duty.md</code>, the scripts and the data, and prints a warning. This is true also for a duty that is done. 30 days later, todoer removes the folder from the trash. git ignores the folder, so git history does not keep it. Copy the results that you want to keep to another folder before the last day.</div>
             <p>Tell your agent: &ldquo;watch the error log of production for 7 days, as a todoer duty&rdquo;. The agent adds the duty, and puts its scripts and its data in the folder that <code>duty add</code> prints:</p>
 <pre class="shell"><span class="p">$ </span>todoer duty add prod-errors --days 7 "# Watch error X"
 <span class="c">.todoer/duties/prod-errors/</span>
@@ -853,8 +853,27 @@ duties:
             <h3>Mark a duty as done</h3>
             <p>When the job is complete before its last day, mark it as done:</p>
 <pre class="shell"><span class="p">$ </span>todoer duty done prod-errors
-<span class="c">done: prod-errors - todoer removes the folder after 2026-12-18</span></pre>
-            <p><code>todoer ls</code> does not show a duty that is done, and the agents do not ask about it. todoer keeps the folder until the last day, so you can still read its data with <code>duty show</code>. Then todoer removes the folder. To remove it now, run <code>todoer duty rm prod-errors</code>. To make it active again, run <code>duty add</code> with a new last day.</p>
+<span class="c">done: prod-errors - todoer moves the folder to the trash after 2026-12-18</span></pre>
+            <p><code>todoer ls</code> does not show a duty that is done, and the agents do not ask about it. todoer keeps the folder until the last day, so you can still read its data with <code>duty show</code>. Then todoer moves the folder to the trash. To move it to the trash now, run <code>todoer duty rm prod-errors</code>. To make it active again, run <code>duty add</code> with a new last day.</p>
+            <h3>The trash</h3>
+            <p>An expired duty goes to the trash, <code>~/.todoer/trash/</code>, one folder for all your repositories. <code>duty rm</code> also moves a duty there. todoer prints a warning when a duty expires:</p>
+<pre class="shell"><span class="p">$ </span>todoer ls
+<span class="c">warning: moved the expired duty prod-errors (3 files) to ~/.todoer/trash/prod-errors/ - todoer removes it from the trash after 2027-01-18</span></pre>
+            <ul>
+              <li>todoer writes <code>removed: &lt;day&gt;</code> and <code>from: &lt;folder&gt;</code> in <code>duty.md</code> of the moved folder. If the trash has a folder with the same name, todoer adds <code>-2</code>, <code>-3</code> and so on.</li>
+              <li>Each todoer command removes the folders of the trash with <code>removed</code> more than 30 days before today.</li>
+              <li>To get a duty back, run <code>todoer trash restore prod-errors</code>, from any folder. It moves the folder back to where it came from. When the last day is in the past, it sets the last day to today + 30 days and prints a warning.</li>
+            </ul>
+            <p><code>todoer trash</code> lists the trash. <code>todoer trash clear</code> lists it too and asks for <code>--confirm</code>. With <code>--confirm</code> (or <code>-c</code>), it removes all the folders now:</p>
+<pre class="shell"><span class="p">$ </span>todoer trash
+<span class="c">trash ~/.todoer/trash/:
+  prod-errors  kept until 2027-01-18 (30 days left)  Watch error X
+               from ~/code/shop/.todoer/duties/prod-errors</span>
+<span class="p">$ </span>todoer trash clear
+<span class="c">...
+run todoer trash clear --confirm to remove 1 folder now</span>
+<span class="p">$ </span>todoer trash clear --confirm
+<span class="c">removed ~/.todoer/trash/prod-errors/ (3 files)</span></pre>
           </section>
 
           <section id="goals">
@@ -900,7 +919,10 @@ duties:
                   <tr><td><code>todoer duty add &lt;name&gt; (--days N | --until YYYY-MM-DD) [text]</code></td><td>adds a temporary duty, or sets a new last day</td></tr>
                   <tr><td><code>todoer duty show &lt;name&gt;</code></td><td>prints the folder, the last day, the files and <code>duty.md</code></td></tr>
                   <tr><td><code>todoer duty done &lt;name&gt;...</code></td><td>marks the duties as done; todoer keeps the folders until the last day</td></tr>
-                  <tr><td><code>todoer duty rm &lt;name&gt;...</code></td><td>removes the duties now</td></tr>
+                  <tr><td><code>todoer duty rm &lt;name&gt;...</code></td><td>moves the duties to the trash now</td></tr>
+                  <tr><td><code>todoer trash</code></td><td>lists the expired and removed duties in <code>~/.todoer/trash/</code></td></tr>
+                  <tr><td><code>todoer trash restore &lt;name&gt;...</code></td><td>moves the folders back; an expired duty gets 30 more days</td></tr>
+                  <tr><td><code>todoer trash clear [-c | --confirm]</code></td><td>lists the trash; with <code>--confirm</code>, removes its folders now</td></tr>
                   <tr><td><code>todoer goal add &lt;name&gt; [text]</code></td><td>writes a long goal; its front matter holds the command and the status</td></tr>
                   <tr><td><code>todoer goal exec &lt;name&gt; [--quiet]</code></td><td>runs the command of the goal in a loop until the status stops it</td></tr>
                   <tr><td><code>todoer goal next &lt;name&gt;</code></td><td>prints the rules of one run and the goal file, for the agent</td></tr>

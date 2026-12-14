@@ -1,4 +1,5 @@
 //! `todoer duty ...`: add, show, done and rm, on the duties of the scope. Duties are local only.
+//! `rm` moves a duty to the trash.
 
 use crate::args::{self, Args, Flag, option};
 use crate::colors;
@@ -232,7 +233,7 @@ fn done(args: &Args) -> Result<(), String> {
             doc.set("done", &today.to_string());
             write_file(&duty_file(&project.root, name), &doc.render())?;
         }
-        println!("done: {name} - todoer removes the folder after {until}");
+        println!("done: {name} - todoer moves the folder to the trash after {until}");
     }
     Ok(())
 }
@@ -245,9 +246,12 @@ fn rm(args: &Args) -> Result<(), String> {
     for name in &names {
         require(&all, name)?;
     }
+    let today = dates::today()?;
     for name in &names {
-        let removed = duties::remove(&project.root, name)?;
-        println!("removed the duty {name} ({})", count(removed, "file"));
+        println!(
+            "moved the duty {}",
+            duties::to_trash(&project.root, name, today)?
+        );
     }
     Ok(())
 }

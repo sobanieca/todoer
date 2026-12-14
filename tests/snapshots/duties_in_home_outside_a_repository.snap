@@ -15,5 +15,71 @@ no todos
 $ cd .. && TODOER_TODAY=2026-12-14 todoer ls
 no todos
 --- stderr
-removed the expired duty watch-prices (1 file)
+warning: moved the expired duty watch-prices (1 file) to ~/.todoer/trash/watch-prices/ - todoer removes it from the trash after 2027-01-13
+
+$ TODOER_TODAY=2026-12-14 todoer duty add watch-prices --days 0 '# Watch the prices again'
+.todoer/duties/watch-prices/
+
+$ TODOER_TODAY=2026-12-15 todoer ls && ls -A ../home/.todoer/duties ../home/.todoer/trash
+no todos
+../home/.todoer/duties:
+.gitignore
+
+../home/.todoer/trash:
+watch-prices
+watch-prices-2
+--- stderr
+warning: moved the expired duty watch-prices (1 file) to ~/.todoer/trash/watch-prices-2/ - todoer removes it from the trash after 2027-01-14
+
+$ head -4 ../home/.todoer/trash/watch-prices-2/duty.md
+---
+until: 2026-12-14
+removed: 2026-12-15
+from: <tmp>/repo/.todoer/duties/watch-prices
+
+$ cd .. && todoer trash
+trash ~/.todoer/trash/:
+  watch-prices    kept until 2027-01-13 (33 days left)  Watch the prices
+                  from ~/.todoer/duties/watch-prices
+  watch-prices-2  kept until 2027-01-14 (34 days left)  Watch the prices again
+                  from <tmp>/repo/.todoer/duties/watch-prices
+
+$ todoer duty add watch-prices --days 9 '# Another watch'
+.todoer/duties/watch-prices/
+
+$ todoer trash restore watch-prices-2
+exit code: 1
+--- stderr
+error: <tmp>/repo/.todoer/duties/watch-prices exists - remove it or give the duty another name, then run todoer trash restore watch-prices-2
+
+$ todoer duty rm watch-prices && todoer trash restore watch-prices-3
+moved the duty watch-prices (1 file) to ~/.todoer/trash/watch-prices-3/ - todoer removes it from the trash after 2027-01-10
+restored watch-prices-3 to <tmp>/repo/.todoer/duties/watch-prices/ (1 file)
+
+$ cat .todoer/duties/watch-prices/duty.md
+---
+until: 2026-12-20
+---
+# Another watch
+
+$ cd .. && TODOER_TODAY=2026-12-20 todoer trash restore home/.todoer/trash/watch-prices/
+restored watch-prices to ~/.todoer/duties/watch-prices/ (1 file)
+--- stderr
+warning: the duty watch-prices ended on 2026-12-13 - todoer set its last day to 2027-01-19
+
+$ cat ../home/.todoer/duties/watch-prices/duty.md && ls -A ../home/.todoer/trash
+---
+until: 2027-01-19
+---
+# Watch the prices
+watch-prices-2
+
+$ TODOER_TODAY=2027-01-14 todoer ls && ls -A ../home/.todoer/trash
+no todos
+no-date
+watch-prices
+watch-prices-2
+--- stderr
+warning: moved the expired duty watch-prices (1 file) to ~/.todoer/trash/watch-prices/ - todoer removes it from the trash after 2027-02-13
+warning: ~/.todoer/trash/no-date/ has no valid removed date - fix its duty.md, or run todoer trash clear
 

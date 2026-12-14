@@ -14,7 +14,8 @@ commands.
 - In a git repository, todoer uses `.todoer/` in the root of the repository. This is true also
   when the folder does not exist yet. todoer does not go to the home folder from a repository.
 - Outside a git repository, todoer uses `~/.todoer/` in the home folder, from every folder.
-- No command reads the `.todoer/` folder of another repository or of a subfolder.
+- No command reads the `.todoer/` folder of another repository or of a subfolder. The only
+  folder for all scopes is the trash of the expired duties, `~/.todoer/trash/` (see `duties.md`).
 - Outside a git repository, `add`, `ls`, `show` and `done` work. The `pr` commands stop with an
   error. The lock is `~/.todoer/.lock`.
 - Outside a git repository, todoer prints the paths of the files with `~/`.

@@ -124,9 +124,22 @@ fn duties() {
     s.run("TODOER_TODAY=2026-12-13 todoer ls");
     s.run("TODOER_TODAY=2026-12-14 todoer duty show prod-errors");
     s.run("ls -A .todoer/duties");
+    s.run("ls -R ../home/.todoer/trash && cat ../home/.todoer/trash/prod-errors/duty.md");
+    s.run("TODOER_TODAY=2027-01-13 todoer ls && ls ../home/.todoer/trash");
+    s.run("TODOER_TODAY=2027-01-14 todoer ls && ls ../home/.todoer/trash");
     s.run("todoer duty done bad-until");
     s.run("todoer duty rm no-file bad-until && todoer duty rm no-file");
-    s.run("ls -A .todoer/duties");
+    s.run("ls -A .todoer/duties && cat ../home/.todoer/trash/no-file/duty.md");
+    s.run("TODOER_TODAY=2026-12-20 todoer trash");
+    s.run("todoer trash nope");
+    s.run("todoer trash clear now");
+    s.run("todoer trash --help");
+    s.run("todoer trash restore");
+    s.run("todoer trash restore nope");
+    s.run("todoer trash restore bad-until && head -4 .todoer/duties/bad-until/duty.md");
+    s.run("todoer trash clear");
+    s.run("todoer trash clear -c && ls -A ../home/.todoer/trash");
+    s.run("todoer trash && todoer trash clear --confirm");
     s.assert_snapshot("duties");
 }
 
@@ -137,6 +150,22 @@ fn duties_in_home_outside_a_repository() {
     s.run("cd ../home && todoer ls && ls -A .todoer/duties");
     s.run("todoer ls");
     s.run("cd .. && TODOER_TODAY=2026-12-14 todoer ls");
+    s.run(
+        "TODOER_TODAY=2026-12-14 todoer duty add watch-prices --days 0 '# Watch the prices again'",
+    );
+    s.run(
+        "TODOER_TODAY=2026-12-15 todoer ls && ls -A ../home/.todoer/duties ../home/.todoer/trash",
+    );
+    s.run("head -4 ../home/.todoer/trash/watch-prices-2/duty.md");
+    s.run("cd .. && todoer trash");
+    s.run("todoer duty add watch-prices --days 9 '# Another watch'");
+    s.run("todoer trash restore watch-prices-2");
+    s.run("todoer duty rm watch-prices && todoer trash restore watch-prices-3");
+    s.run("cat .todoer/duties/watch-prices/duty.md");
+    s.run("cd .. && TODOER_TODAY=2026-12-20 todoer trash restore home/.todoer/trash/watch-prices/");
+    s.run("cat ../home/.todoer/duties/watch-prices/duty.md && ls -A ../home/.todoer/trash");
+    s.write("../home/.todoer/trash/no-date/notes.txt", "Notes.\n");
+    s.run("TODOER_TODAY=2027-01-14 todoer ls && ls -A ../home/.todoer/trash");
     s.assert_snapshot("duties_in_home_outside_a_repository");
 }
 

@@ -16,7 +16,7 @@ todoer keeps the todos and the pull requests of a git project as plain files.
 - todoer reads and writes the files of the current checkout, on any branch. todoer never commits.
   The person commits the changes of todoer.
 - A duty is a temporary job for a set time, in a local folder `.todoer/duties/<name>/`. After its
-  last day, todoer removes the folder with all its files.
+  last day, todoer moves the folder to the trash, `~/.todoer/trash/`, and removes it 30 days later.
 - A long goal is a big job in small items, in a local file `.todoer/goals/<name>.md`.
   `todoer goal exec` runs an agent command in a loop, one item in each run.
 - The current folder sets the scope. In a git repository, todoer uses `.todoer/` of that
@@ -158,7 +158,8 @@ is important, write it in the text of the todo.
 
 A duty is a temporary job for a set time, for example to monitor production for an error for 7
 days. A duty is a folder `.todoer/duties/<name>/` with `duty.md` and the files of the job. git
-ignores the folder. After the last day, todoer removes the folder with all its files.
+ignores the folder. After the last day, todoer moves the folder to the trash, `~/.todoer/trash/`.
+30 days later, todoer removes the folder from the trash.
 
 - When the person asks for a temporary job, such as to monitor a service or collect data for some
   days, propose a duty and its last day.
@@ -172,9 +173,12 @@ ignores the folder. After the last day, todoer removes the folder with all its f
 - When the job changes, update `duty.md`, so that the next session can continue it.
 - When the job is complete before its last day, and the person agrees, run `todoer duty done
   <name>`. `todoer ls` then does not show the duty. todoer keeps its folder until the last day.
-- The data of a duty is temporary. todoer removes the folder after the last day, also when the
-  duty is done. Tell the person this. Put the results that the person wants to keep outside the
-  folder.
+- The data of a duty is temporary. todoer moves the folder to the trash after the last day, also
+  when the duty is done, and removes it from the trash 30 days later. Tell the person this. Put the
+  results that the person wants to keep outside the folder.
+- `todoer duty rm <name>` also moves the folder to the trash. `todoer trash` lists the trash, and
+  `todoer trash restore <name>` moves a folder back. Do
+  not run `todoer trash clear --confirm` without the agreement of the person.
 
 ## Long goals
 

@@ -1,11 +1,12 @@
 //! The duties: temporary jobs in `.todoer/duties/<name>/`, local only. `duty.md` holds the last
-//! day of a duty in `until`, and the day of its end in `done`. Each command removes the folders
-//! of the duties after their last day.
+//! day of a duty in `until`, and the day of its end in `done`. Each command moves the folders of
+//! the duties after their last day to the trash.
 
 use crate::dates::{self, Date};
 use crate::frontmatter::Document;
 use crate::logger;
 use crate::project::{DATA_DIR, Project, read_file, write_file};
+use crate::trash;
 use std::path::{Path, PathBuf};
 
 pub const DUTY_FILE: &str = "duty.md";
@@ -21,6 +22,17 @@ impl Duty {
             .as_ref()
             .and_then(|doc| doc.text("until"))
             .and_then(|text| Date::parse(&text))
+    }
+
+    pub fn removed(&self) -> Option<Date> {
+        self.doc
+            .as_ref()
+            .and_then(|doc| doc.text("removed"))
+            .and_then(|text| Date::parse(&text))
+    }
+
+    pub fn from(&self) -> Option<String> {
+        self.doc.as_ref().and_then(|doc| doc.text("from"))
     }
 
     pub fn done(&self) -> Option<String> {
@@ -64,8 +76,8 @@ pub fn duty_path(name: &str) -> String {
     format!("{DATA_DIR}/duties/{name}/")
 }
 
-fn duty_names(root: &Path) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(duties_dir(root)) else {
+fn folder_names(dir: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut names: Vec<String> = entries
@@ -79,9 +91,14 @@ fn duty_names(root: &Path) -> Vec<String> {
 }
 
 pub fn load(root: &Path) -> Result<Vec<Duty>, String> {
+    load_dir(&duties_dir(root))
+}
+
+/// Reads the duty folders of `dir`: the duties of a scope, or the folders of the trash.
+pub fn load_dir(dir: &Path) -> Result<Vec<Duty>, String> {
     let mut duties = Vec::new();
-    for name in duty_names(root) {
-        let file = duty_file(root, &name);
+    for name in folder_names(dir) {
+        let file = dir.join(&name).join(DUTY_FILE);
         let doc = if file.is_file() {
             Some(Document::parse(&read_file(&file)?))
         } else {
@@ -97,7 +114,11 @@ pub fn active(duties: Vec<Duty>) -> Vec<Duty> {
 }
 
 pub fn ignore_all(root: &Path) -> Result<(), String> {
-    let file = duties_dir(root).join(".gitignore");
+    ignore_dir(&duties_dir(root))
+}
+
+pub fn ignore_dir(dir: &Path) -> Result<(), String> {
+    let file = dir.join(".gitignore");
     if file.exists() {
         return Ok(());
     }
@@ -136,12 +157,17 @@ pub fn count(items: usize, one: &str) -> String {
     }
 }
 
-pub fn remove(root: &Path, name: &str) -> Result<usize, String> {
-    let dir = duty_dir(root, name);
-    let removed = files(&dir).len();
-    std::fs::remove_dir_all(&dir)
-        .map_err(|error| format!("cannot remove {}: {error}", dir.display()))?;
-    Ok(removed)
+/// Moves the folder of a duty to the trash. Returns the text of the move, for a message.
+pub fn to_trash(root: &Path, name: &str, today: Date) -> Result<String, String> {
+    let folder = duty_dir(root, name);
+    let moved = files(&folder).len();
+    let in_trash = trash::put(&folder, name, today)?;
+    Ok(format!(
+        "{name} ({}) to {} - todoer removes it from the trash after {}",
+        count(moved, "file"),
+        trash::display(&in_trash),
+        trash::last_day(today)
+    ))
 }
 
 pub fn days_left(until: Date, today: Date) -> String {
@@ -152,9 +178,9 @@ pub fn days_left(until: Date, today: Date) -> String {
     }
 }
 
-/// Removes the duties after their last day. Reads today only when the scope has duties.
-pub fn remove_expired(project: &Project) -> Result<(), String> {
-    if duty_names(&project.root).is_empty() {
+/// Moves the duties after their last day to the trash. Reads today only when the scope has duties.
+pub fn move_expired(project: &Project) -> Result<(), String> {
+    if folder_names(&duties_dir(&project.root)).is_empty() {
         return Ok(());
     }
     let _lock = project.lock()?;
@@ -171,12 +197,8 @@ pub fn remove_expired(project: &Project) -> Result<(), String> {
                 project.display(&duty_path(&duty.name))
             )),
             Some(until) if until < today => {
-                let removed = remove(&project.root, &duty.name)?;
-                logger::info(&format!(
-                    "removed the expired duty {} ({})",
-                    duty.name,
-                    count(removed, "file")
-                ));
+                let moved = to_trash(&project.root, &duty.name, today)?;
+                logger::warn(&format!("moved the expired duty {moved}"));
             }
             Some(_) => {}
         }

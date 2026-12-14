@@ -16,6 +16,7 @@ mod prs;
 mod review;
 mod terminal;
 mod todos;
+mod trash;
 mod update;
 
 use args::Flag;
@@ -51,6 +52,7 @@ fn dispatch(raw: &[String]) -> Result<(), String> {
         "pr" => commands::pr::run(&raw[1..]),
         "duty" => commands::duties::run(&raw[1..]),
         "goal" => commands::goals::run(&raw[1..]),
+        "trash" => commands::trash::run(&raw[1..]),
         _ => {
             let (_, flags, run) = COMMANDS
                 .iter()

@@ -5,7 +5,8 @@ Commit them as other files.
 
 In a git repository, the `.todoer/` folder is in the root of the repository. Outside a git
 repository, it is `~/.todoer/` in the home folder. There, it has only `todos/`, `duties/` and `goals/`, and
-the lock is `~/.todoer/.lock`.
+the lock is `~/.todoer/.lock`. `~/.todoer/trash/` holds the expired duties of all scopes (see
+[The trash](#the-trash---todoertrash)).
 
 ```
 .todoer/
@@ -55,8 +56,9 @@ done: 2026-12-14
 What the duty is, when to run each script, what each data file holds.
 ```
 
-- A duty is temporary. **After the last day in `until`, the next todoer command removes the
-  folder with all its files.** git ignores the folder, so git history does not keep it.
+- A duty is temporary. **After the last day in `until`, the next todoer command moves the
+  folder to the trash, `~/.todoer/trash/`.** 30 days later, todoer removes it from the trash. git
+  ignores the folder, so git history does not keep it.
 - The name of the folder matches `^[a-z0-9-]+$`, as for a todo.
 - `until` is the last day of the duty, `YYYY-MM-DD`, in the local time zone.
 - `done` is the day of `todoer duty done`. A duty with `done` is not active: `todoer ls` does not
@@ -64,6 +66,36 @@ What the duty is, when to run each script, what each data file holds.
 - The first heading of the body is the title of the duty.
 - `duty.md` uses paths relative to the folder of the duty. The other files of the folder are free.
 - todoer keeps a folder with no `duty.md` or with a bad `until`, and prints a warning.
+
+## The trash - `~/.todoer/trash/`
+
+```
+~/.todoer/trash/
+  prod-errors/                  an expired duty, with all its files
+  prod-errors-2/                an expired duty with the same name, from another day or scope
+```
+
+```markdown
+---
+until: 2026-12-18
+removed: 2026-12-19
+from: /home/me/code/shop/.todoer/duties/prod-errors
+---
+# Monitor production for error X
+```
+
+- The trash is one folder for all scopes, in the home folder. It is local only.
+- When a duty expires, todoer moves its folder to the trash and prints a warning. `duty rm`
+  also moves the folder to the trash. todoer writes in `duty.md` the day of the move, `removed`,
+  and the folder that it came from, `from`. A folder with no `duty.md` gets a new one.
+- If the trash has a folder with the same name, todoer adds `-2`, `-3` and so on to the name.
+- todoer removes a folder from the trash when `removed` is more than 30 days before today. A
+  duty removed on 2026-12-19 stays in the trash until 2027-01-18.
+- todoer keeps a folder in the trash with no `duty.md` or with a bad `removed`, and prints a
+  warning.
+- `todoer trash restore <name>` moves a folder back to `from`, and removes `removed` and `from`.
+  When `until` is before today or not valid, it sets `until` to today + 30 days.
+  `todoer trash clear --confirm` removes all the folders of the trash now.
 
 ## A goal - `.todoer/goals/<name>.md`
 
