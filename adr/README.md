@@ -37,3 +37,4 @@ field. When a decision changes, replace the file. When it is dropped, delete the
 | Decision                                                                    | Summary                                           |
 | --------------------------------------------------------------------------- | ------------------------------------------------- |
 | [rust-binary-with-few-dependencies](rust-binary-with-few-dependencies.md)   | one Rust binary; the only crate is `ureq`         |
+| [macos-x64-on-an-intel-runner](macos-x64-on-an-intel-runner.md) | the macOS x64 binary is built on `macos-15-intel`, not on the scarce arm64 runners |
