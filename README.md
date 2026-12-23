@@ -49,7 +49,7 @@ todoer is not released yet. Until version `1.0.0`, any part of it can change.
 
 ## Install
 
-todoer is one binary for Linux and macOS (x64 and arm64).
+todoer is one binary for Linux and macOS (x64 and arm64) and Android (arm64, in Termux).
 
 ```sh
 curl -fsSL adam.sobaniec.com/todoer/install.sh | bash

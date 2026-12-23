@@ -26,7 +26,24 @@ fn asset_name() -> Option<&'static str> {
         ("linux", "aarch64") => Some("todoer-linux-arm64"),
         ("macos", "x86_64") => Some("todoer-macos-x64"),
         ("macos", "aarch64") => Some("todoer-macos-arm64"),
+        ("android", "aarch64") => Some("todoer-android-arm64"),
         _ => None,
+    }
+}
+
+/// The path of the running binary. Termux starts programs through Android's
+/// linker, so there the running executable is the linker, and termux-exec
+/// passes the path of the program in `TERMUX_EXEC__PROC_SELF_EXE`.
+fn current_binary() -> std::io::Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    let program = std::env::var_os("TERMUX_EXEC__PROC_SELF_EXE").map(PathBuf::from);
+    program_path(exe, program).canonicalize()
+}
+
+fn program_path(exe: PathBuf, program: Option<PathBuf>) -> PathBuf {
+    match program {
+        Some(program) if exe.ends_with("linker64") => program,
+        _ => exe,
     }
 }
 
@@ -109,9 +126,7 @@ pub fn execute() -> Result<(), String> {
             std::env::consts::ARCH
         )
     })?;
-    let exe = std::env::current_exe()
-        .and_then(|path| path.canonicalize())
-        .map_err(|err| format!("cannot find the todoer binary: {err}"))?;
+    let exe = current_binary().map_err(|err| format!("cannot find the todoer binary: {err}"))?;
 
     logger::info(&format!("updating todoer {VERSION} -> {latest}..."));
     let url = format!("{}/download/v{latest}/{asset}", releases_url());
@@ -251,6 +266,18 @@ pub fn notify(check: Option<UpdateCheck>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_binary_behind_the_android_linker() {
+        let linker = PathBuf::from("/apex/com.android.runtime/bin/linker64");
+        let program = PathBuf::from("/home/.todoer/bin/todoer");
+        assert_eq!(program_path(linker.clone(), Some(program.clone())), program);
+        assert_eq!(program_path(linker.clone(), None), linker);
+        assert_eq!(
+            program_path(program.clone(), Some("/bin/sh".into())),
+            program
+        );
+    }
 
     #[test]
     fn compares_versions() {

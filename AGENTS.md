@@ -158,7 +158,8 @@ they always show the current feature set.
 
 ## Publishing
 
-Every push to `main` builds binaries for Linux (musl, static) and macOS (x64, arm64) and publishes
+Every push to `main` builds binaries for Linux (musl, static), macOS (x64, arm64) and
+Android (arm64, for Termux, run in CI with the linker of Android 16) and publishes
 them as the GitHub release `v<version>` (the version in `Cargo.toml`). `install.sh` and `todoer
 update` download these assets, so their names (`todoer-linux-x64`, ...) must not change. Every push
 to `main` also publishes `docs/`, `install.sh` and `src/help.txt` to GitHub Pages at
